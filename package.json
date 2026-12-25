@@ -1,0 +1,7 @@
+{
+  "name": "construction-estimator-hosting",
+  "private": true,
+  "description": "Only for .railway/railway.ts. The app itself does not need this.",
+  "type": "module",
+  "devDependencies": { "railway": "3.26.0" }
+}

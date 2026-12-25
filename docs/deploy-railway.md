@@ -1,0 +1,76 @@
+# Hosting on Railway
+
+Everything is described in [`.railway/railway.ts`](../.railway/railway.ts): one
+PostgreSQL database, the 7 backend services, the web app and a disk for uploads.
+
+```
+visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing ── Postgres
+                                                                   ├─ projects ── disk "uploaded-files"
+                                                                   └─ cad, estimation, design
+```
+
+Only `web` has a public address. It passes `/api/v1` on to the gateway, so there
+is no separate API address and no CORS setting.
+
+| Service | Container recipe | Port | Its own variables |
+|---|---|---|---|
+| `web` | `Dockerfile` (frontend repository) | 3000 | `API_INTERNAL_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_NAME` (all fixed at build time) |
+| `gateway` | `backend/Dockerfile` | 8080 | `BEHIND_PROXY`, `GATEWAY_BIND_ADDR`; holds `JWT_SECRET` and `INTERNAL_KEY` |
+| `identity` | `backend/Dockerfile` | 8101 | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` |
+| `projects` | `backend/Dockerfile` | 8102 | `DATABASE_URL`, `STORAGE_DIR`, `RAILWAY_RUN_UID` |
+| `cad` | `backend/Dockerfile.cad` | 8103 | none (the DWG converter is in the container) |
+| `pricing` | `backend/Dockerfile` | 8104 | `DATABASE_URL` |
+| `estimation` | `backend/Dockerfile` | 8105 | none |
+| `design` | `backend/Dockerfile` | 8106 | `ANTHROPIC_API_KEY` (typed in on Railway) |
+
+Every backend service also gets `JWT_SECRET`, `INTERNAL_KEY`, `BIND_ADDR`, its
+port and the addresses of the others. Railway makes the secrets itself.
+
+## First time
+
+1. **Plan:** Hobby or higher. The Free plan allows 3 services; this needs 9.
+2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
+   read both repositories.
+3. **Tools** (Node 22 or newer), in the backend repository:
+   ```
+   npm install
+   npm install -g @railway/cli
+   railway login
+   railway init --name construction-estimator
+   ```
+4. Set `ADMIN_EMAIL` at the top of `.railway/railway.ts`.
+5. **Look, then create:**
+   ```
+   railway config plan
+   railway config apply
+   ```
+6. **Public address:** `railway domain --service web --port 3000`
+7. **Sign in** with `ADMIN_EMAIL` and the `ADMIN_PASSWORD` shown under the
+   `identity` service's Variables. Change it in the app under Settings; the
+   variable is only used to create the first admin.
+8. **Reading photos (optional):** add `ANTHROPIC_API_KEY` to `design` > Variables.
+
+Check: `https://<web address>/api/v1/health` must say `"status":"ok"` with every
+service `true`.
+
+## Updates
+
+Pushing to `main` updates Railway: the backend repository rebuilds the backend
+services, the frontend repository rebuilds `web`. For changes to `railway.ts`,
+run `plan` and `apply` again. To undo a bad update, open the service on Railway >
+Deployments > the previous one > Rollback.
+
+## Own domain
+
+`railway domain app.example.com --service web --port 3000`, then add the DNS
+records it prints. Also add the domain to `web` in `railway.ts`
+(`domains: ["app.example.com"]`), or the next `apply` may remove it.
+
+## Good to know
+
+- **Do not run two copies of `projects`:** its disk can belong to one only, and an
+  update makes uploads unavailable for a moment.
+- The gateway counts sign-in attempts in memory, so keep one copy of it.
+- `NEXT_PUBLIC_*` and `API_INTERNAL_URL` are built in: redeploy `web` after a change.
+- Database and uploads are backed up daily and weekly by Railway. Test a restore
+  before relying on it.

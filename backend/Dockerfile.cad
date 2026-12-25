@@ -1,0 +1,25 @@
+# cad-service with DWG import. The converter is GNU LibreDWG (GPL-3), run as a
+# separate program. Everything else matches Dockerfile.
+FROM rust:1-slim-bookworm AS build
+WORKDIR /app
+COPY . .
+ENV CARGO_TARGET_DIR=/target
+RUN cargo build --release --locked --bins -p cad-service
+
+FROM debian:bookworm-slim AS dwg
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils gcc make libc6-dev pkg-config libplot-dev python3 perl
+WORKDIR /src
+RUN curl -fsSL -o l.tar.xz https://github.com/LibreDWG/libredwg/releases/download/0.15/libredwg-0.15.tar.xz \
+ && echo "fa24ad4798fcb68ac3432bc6658f037a58d094bde764fa2ca32d86a25266b48d  l.tar.xz" | sha256sum -c - \
+ && tar -xJf l.tar.xz --strip-components=1
+RUN ./configure --prefix=/opt/libredwg --disable-shared --enable-release --disable-bindings --disable-werror \
+ && make -j"$(nproc)" -C src && make -C programs dwg2dxf && install -D programs/dwg2dxf /opt/libredwg/bin/dwg2dxf
+
+FROM debian:bookworm-slim
+RUN useradd --system --home /app app && mkdir -p /app && chown app /app
+WORKDIR /app
+COPY --from=dwg /opt/libredwg/bin/dwg2dxf /usr/local/bin/dwg2dxf
+COPY --from=build /target/release/cad-service /usr/local/bin/service
+ENV DWG_CONVERTER=libredwg DWG_CONVERTER_PATH=/usr/local/bin/dwg2dxf
+USER app
+CMD ["service"]

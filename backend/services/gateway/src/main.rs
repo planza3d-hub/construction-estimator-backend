@@ -72,6 +72,8 @@ struct Gateway {
     urls: Vec<String>,
     keys: Keys,
     logins: limiter::Limiter,
+    /// Behind a proxy every visitor has the proxy's address; it passes the real one on.
+    behind_proxy: bool,
 }
 
 impl Gateway {
@@ -88,6 +90,7 @@ async fn main() -> anyhow::Result<()> {
         urls: Service::ALL.iter().map(|s| env_or(s.info().1, s.info().2).trim_end_matches('/').to_string()).collect(),
         keys,
         logins: limiter::Limiter::new(10, Duration::from_secs(60)),
+        behind_proxy: env_or("BEHIND_PROXY", "false") == "true",
     });
 
     let origins: Vec<HeaderValue> = env_or("CORS_ORIGINS", "http://localhost:3000").split(',').filter_map(|o| o.trim().parse().ok()).collect();
@@ -126,7 +129,8 @@ async fn health(State(gw): State<Arc<Gateway>>) -> Json<Value> {
 }
 
 async fn proxy(State(gw): State<Arc<Gateway>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request) -> Response {
-    forward(&gw, peer.ip(), req).await.unwrap_or_else(IntoResponse::into_response)
+    let visitor = if gw.behind_proxy { real_ip(req.headers()).unwrap_or(peer.ip()) } else { peer.ip() };
+    forward(&gw, visitor, req).await.unwrap_or_else(IntoResponse::into_response)
 }
 
 async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response> {
@@ -170,6 +174,12 @@ async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response
         }
     }
     out.body(Body::from_stream(res.bytes_stream())).map_err(ApiError::internal)
+}
+
+/// The visitor's address as reported by the proxy in front. Only trusted when
+/// `BEHIND_PROXY=true`: without a proxy anyone could write this header.
+fn real_ip(h: &HeaderMap) -> Option<IpAddr> {
+    h.get("x-real-ip")?.to_str().ok()?.trim().parse().ok()
 }
 
 fn query_token(q: &str) -> Option<String> {
@@ -246,6 +256,16 @@ mod tests {
         h.insert("accept", "*/*".parse().unwrap());
         let h = clean(h);
         assert!(h.get(INTERNAL_HEADER).is_none() && h.get("accept").is_some());
+    }
+
+    #[test]
+    fn reads_the_visitor_address() {
+        let mut h = HeaderMap::new();
+        assert_eq!(real_ip(&h), None);
+        h.insert("x-real-ip", "203.0.113.7".parse().unwrap());
+        assert_eq!(real_ip(&h), Some(IpAddr::from([203, 0, 113, 7])));
+        h.insert("x-real-ip", "not an address".parse().unwrap());
+        assert_eq!(real_ip(&h), None);
     }
 
     #[test]

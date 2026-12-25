@@ -63,9 +63,21 @@ pub async fn listen(name: &str, host: &str, port_key: &str, default_port: u16, a
     let listener = tokio::net::TcpListener::bind(addr).await.with_context(|| format!("port {port} is in use"))?;
     tracing::info!("{name} listening on http://{addr}");
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
+        .with_graceful_shutdown(stop_requested())
         .await?;
     Ok(())
+}
+
+/// Ctrl+C, or the stop signal a container host sends before an update, so
+/// requests in progress can finish.
+async fn stop_requested() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        tokio::select! { _ = ctrl_c => {}, _ = term.recv() => {} }
+        return;
+    }
+    ctrl_c.await;
 }

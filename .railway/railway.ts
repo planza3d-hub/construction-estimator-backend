@@ -1,0 +1,134 @@
+// The whole hosted project in one file: database, 7 services and the web app.
+// Preview with `railway config plan`, create or update with `railway config apply`.
+// Step by step: docs/deploy-railway.md
+//
+// Removing something here removes it on Railway, data included. Read the plan
+// before confirming.
+import { defineRailway, github, group, postgres, project, service, volume } from "railway/iac";
+
+const BACKEND = "planza3d-hub/construction-estimator-backend";
+const FRONTEND = "planza3d-hub/construction-estimator-frontend";
+const ADMIN_EMAIL = "admin@example.com"; // first sign-in; change before the first apply
+const REGION = "asia-southeast1-eqsg3a"; // Singapore, the nearest to India
+const DAILY: ("DAILY" | "WEEKLY")[] = ["DAILY", "WEEKLY"];
+
+export default defineRailway(() => {
+  const db = postgres("Postgres", { region: REGION, volume: { region: REGION, backupSchedules: DAILY } });
+  const files = volume("uploaded-files", { region: REGION, sizeMB: 5000 });
+
+  const DATABASE_URL = db.env.DATABASE_URL;
+  const address = (name: string, port: number) => `http://${name}.railway.internal:${port}`;
+  const URLS = {
+    IDENTITY_URL: address("identity", 8101),
+    PROJECTS_URL: address("projects", 8102),
+    CAD_URL: address("cad", 8103),
+    PRICING_URL: address("pricing", 8104),
+    ESTIMATION_URL: address("estimation", 8105),
+    DESIGN_URL: address("design", 8106),
+  };
+  const common = {
+    replicas: { [REGION]: 1 },
+    healthcheckTimeout: 120,
+    deploy: { restartPolicyType: "ON_FAILURE" as const, restartPolicyMaxRetries: 10, drainingSeconds: 20 },
+  };
+  // Each service compiles only itself and rebuilds only when backend code changes.
+  const code = (dockerfilePath = "Dockerfile") => ({
+    source: github(BACKEND, { branch: "main", rootDirectory: "backend" }),
+    build: { builder: "DOCKERFILE" as const, dockerfilePath, watchPatterns: ["/backend/**"] },
+  });
+
+  // The two shared secrets are made once by Railway; nobody has to type them.
+  const gateway = service("gateway", {
+    ...code(),
+    ...common,
+    healthcheck: "/api/v1/health",
+    env: {
+      SERVICE: "gateway",
+      PACKAGE: "gateway",
+      PORT: "8080",
+      GATEWAY_BIND_ADDR: "[::]",
+      BEHIND_PROXY: "true",
+      JWT_SECRET: { generator: "${{secret(64)}}" },
+      INTERNAL_KEY: { generator: "${{secret(64)}}" },
+      ...URLS,
+    },
+  });
+  // Private services: no public address.
+  const inner = (program: string, port: number, portKey: string) => ({
+    SERVICE: program,
+    PACKAGE: program,
+    PORT: String(port),
+    [portKey]: String(port),
+    BIND_ADDR: "[::]",
+    JWT_SECRET: gateway.env.JWT_SECRET,
+    INTERNAL_KEY: gateway.env.INTERNAL_KEY,
+    ...URLS,
+  });
+
+  const identity = service("identity", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: {
+      ...inner("identity-service", 8101, "IDENTITY_PORT"),
+      DATABASE_URL,
+      ADMIN_EMAIL,
+      ADMIN_PASSWORD: { generator: "${{secret(20)}}" },
+    },
+  });
+  const projects = service("projects", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    volumeMounts: { "/app/data": { ...files, backupSchedules: DAILY } },
+    env: {
+      ...inner("projects-service", 8102, "PROJECTS_PORT"),
+      DATABASE_URL,
+      STORAGE_DIR: "/app/data/files",
+      RAILWAY_RUN_UID: "0", // Railway volumes belong to root
+    },
+  });
+  const cad = service("cad", {
+    ...code("Dockerfile.cad"),
+    ...common,
+    healthcheck: "/health",
+    env: inner("cad-service", 8103, "CAD_PORT"),
+  });
+  const pricing = service("pricing", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: { ...inner("pricing-service", 8104, "PRICING_PORT"), DATABASE_URL },
+  });
+  const estimation = service("estimation", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: inner("estimation-service", 8105, "ESTIMATION_PORT"),
+  });
+  const design = service("design", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: inner("design-service", 8106, "DESIGN_PORT"),
+  });
+  // The only part visitors reach. It passes /api/v1 on to the gateway.
+  const web = service("web", {
+    ...common,
+    source: github(FRONTEND, { branch: "main" }),
+    build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
+    healthcheck: "/login",
+    env: {
+      PORT: "3000",
+      NEXT_PUBLIC_API_URL: "/api/v1",
+      NEXT_PUBLIC_APP_NAME: "Construction Estimator",
+      API_INTERNAL_URL: address("gateway", 8080),
+    },
+  });
+
+  return project("construction-estimator", {
+    // Typed in on Railway's page, never in this file.
+    variables: { ignore: ["RAILWAY_*", "design/ANTHROPIC_API_KEY"] },
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design]), group("Data", [db, files])],
+  });
+});
