@@ -1,0 +1,12 @@
+[package]
+name = "auth-token"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+jsonwebtoken.workspace = true

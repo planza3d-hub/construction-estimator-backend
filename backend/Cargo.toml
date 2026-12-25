@@ -1,0 +1,88 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/shared",
+    "crates/geometry",
+    "crates/location",
+    "crates/intake",
+    "crates/norms",
+    "crates/rules",
+    "crates/takeoff",
+    "crates/pricing",
+    "crates/estimation",
+    "crates/cad-parser",
+    "crates/reporting",
+    "crates/identity",
+    "crates/storage",
+    "crates/projects",
+    "crates/auth-token",
+    "crates/database",
+    "crates/service-kit",
+    # one small program each; see docs/architecture.md
+    "services/gateway",
+    "services/identity-service",
+    "services/projects-service",
+    "services/cad-service",
+    "services/pricing-service",
+    "services/estimation-service",
+    "services/design-service",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+# shared libraries
+shared     = { path = "crates/shared" }
+location   = { path = "crates/location" }
+intake     = { path = "crates/intake" }
+norms      = { path = "crates/norms" }
+geometry   = { path = "crates/geometry" }
+cad-parser = { path = "crates/cad-parser" }
+rules      = { path = "crates/rules" }
+takeoff    = { path = "crates/takeoff" }
+pricing    = { path = "crates/pricing" }
+estimation = { path = "crates/estimation" }
+reporting  = { path = "crates/reporting" }
+identity   = { path = "crates/identity" }
+projects   = { path = "crates/projects" }
+storage    = { path = "crates/storage" }
+auth-token  = { path = "crates/auth-token" }
+database    = { path = "crates/database" }
+service-kit = { path = "crates/service-kit" }
+
+# external
+serde        = { version = "1", features = ["derive"] }
+serde_json   = "1"
+thiserror    = "2"
+anyhow       = "1"
+uuid         = { version = "1", features = ["v4", "serde"] }
+chrono       = { version = "0.4", features = ["serde"] }
+rust_decimal = { version = "1", features = ["serde-with-str", "maths"] }
+tokio        = { version = "1", features = ["full"] }
+tracing      = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+axum         = { version = "0.8", features = ["multipart", "macros"] }
+tower-http   = { version = "0.7", features = ["cors", "trace", "limit", "request-id"] }
+sqlx         = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "json", "rust_decimal", "migrate", "macros"] }
+dxf          = "0.6"
+lopdf        = { version = "0.48", default-features = false }
+png          = "0.18"
+rust_xlsxwriter = "0.106"
+argon2       = "0.6"
+jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
+dotenvy      = "0.15"
+reqwest      = { version = "0.12", default-features = false, features = ["json", "stream"] }
+base64       = "0.22"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# plan import does heavy geometry on large drawings: keep it fast in dev builds too
+[profile.dev.package.cad-parser]
+opt-level = 2
+
+[profile.dev.package.geometry]
+opt-level = 2

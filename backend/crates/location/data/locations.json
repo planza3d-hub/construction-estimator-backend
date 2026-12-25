@@ -1,0 +1,137 @@
+{
+  "version": "2026.12-seed",
+  "reviewed": false,
+  "notes": "SEED DATA – seismic zones per IS 1893 (Part 1):2016 Annex E and basic wind speeds per IS 875 (Part 3):2015 Annex A, entered from engineering references and NOT yet verified. The client's structural team must review every row before go-live. Coastal = within a few km of the sea (IS 456 severe exposure).",
+  "states": [
+    { "code": "AP", "name": "Andhra Pradesh", "kind": "state", "sand_unit": "m3", "common_masonry": ["red_clay_brick", "fly_ash_brick", "aac_block"], "cities": [
+      { "name": "Visakhapatnam", "district": "Visakhapatnam", "seismic_zone": 2, "wind_speed": 50, "coastal": true },
+      { "name": "Vijayawada", "district": "NTR", "seismic_zone": 3, "wind_speed": 50, "coastal": false },
+      { "name": "Guntur", "district": "Guntur", "seismic_zone": 3, "wind_speed": 50, "coastal": false },
+      { "name": "Tirupati", "district": "Tirupati", "seismic_zone": 2, "wind_speed": 39, "coastal": false } ] },
+    { "code": "AR", "name": "Arunachal Pradesh", "kind": "state", "sand_unit": "m3", "common_masonry": ["concrete_block", "red_clay_brick"], "cities": [
+      { "name": "Itanagar", "district": "Papum Pare", "seismic_zone": 5, "wind_speed": 44, "coastal": false } ] },
+    { "code": "AS", "name": "Assam", "kind": "state", "sand_unit": "m3", "common_masonry": ["red_clay_brick", "aac_block"], "cities": [
+      { "name": "Guwahati", "district": "Kamrup Metropolitan", "seismic_zone": 5, "wind_speed": 50, "coastal": false },
+      { "name": "Dibrugarh", "district": "Dibrugarh", "seismic_zone": 5, "wind_speed": 44, "coastal": false },
+      { "name": "Silchar", "district": "Cachar", "seismic_zone": 5, "wind_speed": 50, "coastal": false } ] },
+    { "code": "BR", "name": "Bihar", "kind": "state", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick"], "cities": [
+      { "name": "Patna", "district": "Patna", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Gaya", "district": "Gaya", "seismic_zone": 3, "wind_speed": 39, "coastal": false },
+      { "name": "Darbhanga", "district": "Darbhanga", "seismic_zone": 5, "wind_speed": 47, "coastal": false } ] },
+    { "code": "CG", "name": "Chhattisgarh", "kind": "state", "sand_unit": "m3", "common_masonry": ["fly_ash_brick", "red_clay_brick"], "cities": [
+      { "name": "Raipur", "district": "Raipur", "seismic_zone": 2, "wind_speed": 39, "coastal": false },
+      { "name": "Bilaspur", "district": "Bilaspur", "seismic_zone": 2, "wind_speed": 39, "coastal": false } ] },
+    { "code": "GA", "name": "Goa", "kind": "state", "sand_unit": "brass", "common_masonry": ["laterite_stone", "aac_block"], "cities": [
+      { "name": "Panaji", "district": "North Goa", "seismic_zone": 3, "wind_speed": 39, "coastal": true },
+      { "name": "Margao", "district": "South Goa", "seismic_zone": 3, "wind_speed": 39, "coastal": true } ] },
+    { "code": "GJ", "name": "Gujarat", "kind": "state", "sand_unit": "m3", "common_masonry": ["fly_ash_brick", "aac_block", "red_clay_brick"], "cities": [
+      { "name": "Ahmedabad", "district": "Ahmedabad", "seismic_zone": 3, "wind_speed": 39, "coastal": false },
+      { "name": "Surat", "district": "Surat", "seismic_zone": 3, "wind_speed": 44, "coastal": true },
+      { "name": "Vadodara", "district": "Vadodara", "seismic_zone": 3, "wind_speed": 44, "coastal": false },
+      { "name": "Rajkot", "district": "Rajkot", "seismic_zone": 3, "wind_speed": 39, "coastal": false },
+      { "name": "Bhuj", "district": "Kachchh", "seismic_zone": 5, "wind_speed": 50, "coastal": false } ] },
+    { "code": "HR", "name": "Haryana", "kind": "state", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick", "aac_block"], "cities": [
+      { "name": "Gurugram", "district": "Gurugram", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Faridabad", "district": "Faridabad", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Panipat", "district": "Panipat", "seismic_zone": 4, "wind_speed": 47, "coastal": false } ] },
+    { "code": "HP", "name": "Himachal Pradesh", "kind": "state", "sand_unit": "cft", "common_masonry": ["concrete_block", "stone", "red_clay_brick"], "cities": [
+      { "name": "Shimla", "district": "Shimla", "seismic_zone": 4, "wind_speed": 39, "coastal": false },
+      { "name": "Dharamshala", "district": "Kangra", "seismic_zone": 5, "wind_speed": 39, "coastal": false } ] },
+    { "code": "JH", "name": "Jharkhand", "kind": "state", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick"], "cities": [
+      { "name": "Ranchi", "district": "Ranchi", "seismic_zone": 2, "wind_speed": 39, "coastal": false },
+      { "name": "Jamshedpur", "district": "East Singhbhum", "seismic_zone": 2, "wind_speed": 39, "coastal": false },
+      { "name": "Dhanbad", "district": "Dhanbad", "seismic_zone": 3, "wind_speed": 39, "coastal": false } ] },
+    { "code": "KA", "name": "Karnataka", "kind": "state", "sand_unit": "m3", "common_masonry": ["concrete_block", "aac_block", "red_clay_brick", "laterite_stone"], "cities": [
+      { "name": "Bengaluru", "district": "Bengaluru Urban", "seismic_zone": 2, "wind_speed": 33, "coastal": false },
+      { "name": "Mysuru", "district": "Mysuru", "seismic_zone": 2, "wind_speed": 33, "coastal": false },
+      { "name": "Mangaluru", "district": "Dakshina Kannada", "seismic_zone": 3, "wind_speed": 39, "coastal": true },
+      { "name": "Hubballi", "district": "Dharwad", "seismic_zone": 3, "wind_speed": 33, "coastal": false } ] },
+    { "code": "KL", "name": "Kerala", "kind": "state", "sand_unit": "cft", "common_masonry": ["laterite_stone", "concrete_block", "red_clay_brick"], "cities": [
+      { "name": "Thiruvananthapuram", "district": "Thiruvananthapuram", "seismic_zone": 3, "wind_speed": 39, "coastal": true },
+      { "name": "Kochi", "district": "Ernakulam", "seismic_zone": 3, "wind_speed": 39, "coastal": true },
+      { "name": "Kozhikode", "district": "Kozhikode", "seismic_zone": 3, "wind_speed": 39, "coastal": true } ] },
+    { "code": "MP", "name": "Madhya Pradesh", "kind": "state", "sand_unit": "m3", "common_masonry": ["red_clay_brick", "fly_ash_brick", "aac_block"], "cities": [
+      { "name": "Bhopal", "district": "Bhopal", "seismic_zone": 2, "wind_speed": 39, "coastal": false },
+      { "name": "Indore", "district": "Indore", "seismic_zone": 3, "wind_speed": 39, "coastal": false },
+      { "name": "Jabalpur", "district": "Jabalpur", "seismic_zone": 3, "wind_speed": 47, "coastal": false } ] },
+    { "code": "MH", "name": "Maharashtra", "kind": "state", "sand_unit": "brass", "common_masonry": ["aac_block", "red_clay_brick", "fly_ash_brick"], "cities": [
+      { "name": "Mumbai", "district": "Mumbai", "seismic_zone": 3, "wind_speed": 44, "coastal": true },
+      { "name": "Thane", "district": "Thane", "seismic_zone": 3, "wind_speed": 44, "coastal": true },
+      { "name": "Navi Mumbai", "district": "Thane", "seismic_zone": 3, "wind_speed": 44, "coastal": true },
+      { "name": "Pune", "district": "Pune", "seismic_zone": 3, "wind_speed": 39, "coastal": false },
+      { "name": "Nagpur", "district": "Nagpur", "seismic_zone": 2, "wind_speed": 44, "coastal": false },
+      { "name": "Nashik", "district": "Nashik", "seismic_zone": 3, "wind_speed": 39, "coastal": false },
+      { "name": "Chhatrapati Sambhajinagar", "district": "Chhatrapati Sambhajinagar", "seismic_zone": 2, "wind_speed": 39, "coastal": false } ] },
+    { "code": "MN", "name": "Manipur", "kind": "state", "sand_unit": "m3", "common_masonry": ["red_clay_brick", "concrete_block"], "cities": [
+      { "name": "Imphal", "district": "Imphal West", "seismic_zone": 5, "wind_speed": 47, "coastal": false } ] },
+    { "code": "ML", "name": "Meghalaya", "kind": "state", "sand_unit": "m3", "common_masonry": ["concrete_block", "stone"], "cities": [
+      { "name": "Shillong", "district": "East Khasi Hills", "seismic_zone": 5, "wind_speed": 50, "coastal": false } ] },
+    { "code": "MZ", "name": "Mizoram", "kind": "state", "sand_unit": "m3", "common_masonry": ["concrete_block"], "cities": [
+      { "name": "Aizawl", "district": "Aizawl", "seismic_zone": 5, "wind_speed": 47, "coastal": false } ] },
+    { "code": "NL", "name": "Nagaland", "kind": "state", "sand_unit": "m3", "common_masonry": ["concrete_block", "red_clay_brick"], "cities": [
+      { "name": "Kohima", "district": "Kohima", "seismic_zone": 5, "wind_speed": 44, "coastal": false },
+      { "name": "Dimapur", "district": "Chümoukedima", "seismic_zone": 5, "wind_speed": 44, "coastal": false } ] },
+    { "code": "OD", "name": "Odisha", "kind": "state", "sand_unit": "cft", "common_masonry": ["fly_ash_brick", "red_clay_brick", "laterite_stone"], "cities": [
+      { "name": "Bhubaneswar", "district": "Khordha", "seismic_zone": 3, "wind_speed": 50, "coastal": false },
+      { "name": "Cuttack", "district": "Cuttack", "seismic_zone": 3, "wind_speed": 50, "coastal": false },
+      { "name": "Puri", "district": "Puri", "seismic_zone": 3, "wind_speed": 50, "coastal": true } ] },
+    { "code": "PB", "name": "Punjab", "kind": "state", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick"], "cities": [
+      { "name": "Ludhiana", "district": "Ludhiana", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Amritsar", "district": "Amritsar", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Jalandhar", "district": "Jalandhar", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Mohali", "district": "SAS Nagar", "seismic_zone": 4, "wind_speed": 47, "coastal": false } ] },
+    { "code": "RJ", "name": "Rajasthan", "kind": "state", "sand_unit": "cft", "common_masonry": ["stone", "red_clay_brick", "fly_ash_brick", "aac_block"], "cities": [
+      { "name": "Jaipur", "district": "Jaipur", "seismic_zone": 2, "wind_speed": 47, "coastal": false },
+      { "name": "Jodhpur", "district": "Jodhpur", "seismic_zone": 2, "wind_speed": 47, "coastal": false },
+      { "name": "Udaipur", "district": "Udaipur", "seismic_zone": 2, "wind_speed": 39, "coastal": false },
+      { "name": "Kota", "district": "Kota", "seismic_zone": 2, "wind_speed": 47, "coastal": false } ] },
+    { "code": "SK", "name": "Sikkim", "kind": "state", "sand_unit": "cft", "common_masonry": ["concrete_block", "stone"], "cities": [
+      { "name": "Gangtok", "district": "Gangtok", "seismic_zone": 4, "wind_speed": 47, "coastal": false } ] },
+    { "code": "TN", "name": "Tamil Nadu", "kind": "state", "sand_unit": "m3", "common_masonry": ["red_clay_brick", "fly_ash_brick", "concrete_block", "aac_block"], "cities": [
+      { "name": "Chennai", "district": "Chennai", "seismic_zone": 3, "wind_speed": 50, "coastal": true },
+      { "name": "Coimbatore", "district": "Coimbatore", "seismic_zone": 3, "wind_speed": 39, "coastal": false },
+      { "name": "Madurai", "district": "Madurai", "seismic_zone": 2, "wind_speed": 39, "coastal": false },
+      { "name": "Tiruchirappalli", "district": "Tiruchirappalli", "seismic_zone": 2, "wind_speed": 47, "coastal": false } ] },
+    { "code": "TG", "name": "Telangana", "kind": "state", "sand_unit": "m3", "common_masonry": ["red_clay_brick", "aac_block", "fly_ash_brick"], "cities": [
+      { "name": "Hyderabad", "district": "Hyderabad", "seismic_zone": 2, "wind_speed": 44, "coastal": false },
+      { "name": "Warangal", "district": "Hanumakonda", "seismic_zone": 2, "wind_speed": 44, "coastal": false } ] },
+    { "code": "TR", "name": "Tripura", "kind": "state", "sand_unit": "m3", "common_masonry": ["red_clay_brick"], "cities": [
+      { "name": "Agartala", "district": "West Tripura", "seismic_zone": 5, "wind_speed": 50, "coastal": false } ] },
+    { "code": "UP", "name": "Uttar Pradesh", "kind": "state", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick", "aac_block"], "cities": [
+      { "name": "Lucknow", "district": "Lucknow", "seismic_zone": 3, "wind_speed": 47, "coastal": false },
+      { "name": "Noida", "district": "Gautam Buddh Nagar", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Ghaziabad", "district": "Ghaziabad", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Kanpur", "district": "Kanpur Nagar", "seismic_zone": 3, "wind_speed": 47, "coastal": false },
+      { "name": "Agra", "district": "Agra", "seismic_zone": 3, "wind_speed": 47, "coastal": false },
+      { "name": "Varanasi", "district": "Varanasi", "seismic_zone": 3, "wind_speed": 47, "coastal": false },
+      { "name": "Prayagraj", "district": "Prayagraj", "seismic_zone": 2, "wind_speed": 47, "coastal": false } ] },
+    { "code": "UK", "name": "Uttarakhand", "kind": "state", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "concrete_block", "stone"], "cities": [
+      { "name": "Dehradun", "district": "Dehradun", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Haridwar", "district": "Haridwar", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Nainital", "district": "Nainital", "seismic_zone": 4, "wind_speed": 47, "coastal": false } ] },
+    { "code": "WB", "name": "West Bengal", "kind": "state", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick", "aac_block"], "cities": [
+      { "name": "Kolkata", "district": "Kolkata", "seismic_zone": 3, "wind_speed": 50, "coastal": false },
+      { "name": "Howrah", "district": "Howrah", "seismic_zone": 3, "wind_speed": 50, "coastal": false },
+      { "name": "Siliguri", "district": "Darjeeling", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Durgapur", "district": "Paschim Bardhaman", "seismic_zone": 3, "wind_speed": 47, "coastal": false } ] },
+    { "code": "AN", "name": "Andaman and Nicobar Islands", "kind": "union_territory", "sand_unit": "m3", "common_masonry": ["concrete_block"], "cities": [
+      { "name": "Sri Vijaya Puram (Port Blair)", "district": "South Andaman", "seismic_zone": 5, "wind_speed": 44, "coastal": true } ] },
+    { "code": "CH", "name": "Chandigarh", "kind": "union_territory", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick"], "cities": [
+      { "name": "Chandigarh", "district": "Chandigarh", "seismic_zone": 4, "wind_speed": 47, "coastal": false } ] },
+    { "code": "DH", "name": "Dadra and Nagar Haveli and Daman and Diu", "kind": "union_territory", "sand_unit": "m3", "common_masonry": ["fly_ash_brick", "aac_block"], "cities": [
+      { "name": "Daman", "district": "Daman", "seismic_zone": 3, "wind_speed": 44, "coastal": true },
+      { "name": "Silvassa", "district": "Dadra and Nagar Haveli", "seismic_zone": 3, "wind_speed": 44, "coastal": false } ] },
+    { "code": "DL", "name": "Delhi (NCT)", "kind": "union_territory", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "fly_ash_brick", "aac_block"], "cities": [
+      { "name": "New Delhi", "district": "New Delhi", "seismic_zone": 4, "wind_speed": 47, "coastal": false },
+      { "name": "Delhi", "district": "Central Delhi", "seismic_zone": 4, "wind_speed": 47, "coastal": false } ] },
+    { "code": "JK", "name": "Jammu and Kashmir", "kind": "union_territory", "sand_unit": "cft", "common_masonry": ["red_clay_brick", "concrete_block", "stone"], "cities": [
+      { "name": "Srinagar", "district": "Srinagar", "seismic_zone": 5, "wind_speed": 39, "coastal": false },
+      { "name": "Jammu", "district": "Jammu", "seismic_zone": 4, "wind_speed": 39, "coastal": false } ] },
+    { "code": "LA", "name": "Ladakh", "kind": "union_territory", "sand_unit": "cft", "common_masonry": ["concrete_block", "stone"], "cities": [
+      { "name": "Leh", "district": "Leh", "seismic_zone": 4, "wind_speed": 39, "coastal": false } ] },
+    { "code": "LD", "name": "Lakshadweep", "kind": "union_territory", "sand_unit": "m3", "common_masonry": ["concrete_block"], "cities": [
+      { "name": "Kavaratti", "district": "Lakshadweep", "seismic_zone": 3, "wind_speed": 39, "coastal": true } ] },
+    { "code": "PY", "name": "Puducherry", "kind": "union_territory", "sand_unit": "m3", "common_masonry": ["red_clay_brick", "concrete_block"], "cities": [
+      { "name": "Puducherry", "district": "Puducherry", "seismic_zone": 2, "wind_speed": 50, "coastal": true } ] }
+  ]
+}

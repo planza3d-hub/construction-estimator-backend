@@ -1,0 +1,195 @@
+code,name,category,unit,hsn,gst_pct
+cement_opc43,Cement OPC 43 grade,cement,bag,2523,18
+cement_opc53,Cement OPC 53 grade,cement,bag,2523,18
+cement_ppc,Cement PPC,cement,bag,2523,18
+cement_psc,Cement PSC,cement,bag,2523,18
+sand_msand,Manufactured sand (M-sand),sand_aggregate,m3,2505,5
+sand_river,River sand,sand_aggregate,m3,2505,5
+agg_20mm,Coarse aggregate 20 mm,sand_aggregate,m3,2517,5
+agg_10mm,Coarse aggregate 10 mm,sand_aggregate,m3,2517,5
+admixture,Concrete admixture (superplasticiser),concrete,kg,3824,18
+rmc_m7_5,Ready-mix concrete M7.5,concrete,m3,3824,18
+rmc_m10,Ready-mix concrete M10,concrete,m3,3824,18
+rmc_m15,Ready-mix concrete M15,concrete,m3,3824,18
+rmc_m20,Ready-mix concrete M20,concrete,m3,3824,18
+rmc_m25,Ready-mix concrete M25,concrete,m3,3824,18
+rmc_m30,Ready-mix concrete M30,concrete,m3,3824,18
+rmc_m35,Ready-mix concrete M35,concrete,m3,3824,18
+rmc_m40,Ready-mix concrete M40,concrete,m3,3824,18
+steel_fe500,TMT steel Fe 500,steel,tonne,7214,18
+steel_fe500d,TMT steel Fe 500D,steel,tonne,7214,18
+steel_fe550d,TMT steel Fe 550D,steel,tonne,7214,18
+binding_wire,Binding wire,steel,kg,7217,18
+structural_steel,Structural steel (PEB) supply & erection,steel,kg,7308,18
+brick_red_clay,Red clay bricks,masonry,thousand,6901,12
+brick_fly_ash,Fly-ash bricks,masonry,thousand,6815,12
+aac_block,AAC blocks,masonry,m3,6810,18
+aac_adhesive,AAC block jointing adhesive,masonry,kg,3214,18
+concrete_block_solid,Solid concrete blocks,masonry,nos,6810,18
+concrete_block_hollow,Hollow concrete blocks,masonry,nos,6810,18
+laterite_stone,Laterite stone blocks,masonry,nos,2516,5
+formwork_conventional,Formwork / shuttering (conventional),works,m2,9954,18
+formwork_aluminium,Aluminium formwork (amortised hire),works,m2,9954,18
+earthwork_excavation,Excavation incl. disposal,works,m3,9954,18
+earth_backfill,Backfilling & compaction,works,m3,9954,18
+murrum_filling,Murrum / sand filling incl. material,works,m3,9954,18
+anti_termite,Anti-termite treatment,works,m2,9954,18
+pile_boring,Pile boring,works,m,9954,18
+roof_sheeting,Metal roof sheeting,roofing,m2,7210,18
+gypsum_plaster,Gypsum plaster,finishes,kg,2520,18
+wall_putty,Wall putty,paint,kg,3214,18
+primer_interior,Interior primer,paint,l,3209,18
+primer_exterior,Exterior primer,paint,l,3209,18
+paint_distemper,Oil-bound distemper,paint,kg,3209,18
+paint_emulsion,Interior acrylic emulsion,paint,l,3209,18
+paint_premium_emulsion,Premium interior emulsion,paint,l,3209,18
+paint_cement,Cement paint,paint,kg,3214,18
+paint_exterior_emulsion,Exterior acrylic emulsion,paint,l,3209,18
+paint_premium_exterior,Premium exterior emulsion,paint,l,3209,18
+tile_ceramic,Ceramic floor tiles 300×300,flooring,sqft,6907,18
+tile_antiskid,Anti-skid ceramic tiles 300×300,flooring,sqft,6907,18
+tile_vitrified_600,Vitrified tiles 600×600,flooring,sqft,6907,18
+tile_vitrified_800,Vitrified tiles 800×800,flooring,sqft,6907,18
+tile_large_slab,Large-format slab tiles 800×1600,flooring,sqft,6907,18
+granite,Granite 18 mm,flooring,sqft,6802,18
+marble,Marble 18 mm,flooring,sqft,6802,18
+kota_stone,Kota stone 25 mm,flooring,sqft,6802,18
+wooden_flooring,Engineered wood flooring,flooring,sqft,4418,18
+ips_flooring,IPS cement concrete flooring,flooring,m2,9954,18
+tile_wall,Ceramic wall tiles 300×600,flooring,sqft,6907,18
+tile_adhesive,Tile adhesive,flooring,kg,3214,18
+tile_grout,Tile grout,flooring,kg,3214,18
+waterproofing_cementitious,Waterproofing – cementitious system,waterproofing,m2,9954,18
+waterproofing_membrane,Waterproofing – APP/SBS membrane,waterproofing,m2,9954,18
+waterproofing_pu,Waterproofing – PU coating,waterproofing,m2,9954,18
+waterproofing_crystalline,Waterproofing – crystalline system,waterproofing,m2,9954,18
+door_frame_sal,Door frame – sal wood,doors_windows,m,4418,18
+door_frame_teak,Door frame – teak wood,doors_windows,m,4418,18
+door_frame_wpc,Door frame – WPC,doors_windows,m,3925,18
+door_frame_steel,Door frame – pressed steel,doors_windows,m,7308,18
+door_frame_granite,Door frame – granite,doors_windows,m,6802,18
+door_shutter_flush,Flush door shutter (BWP),doors_windows,m2,4418,18
+door_shutter_panel,Panelled door shutter,doors_windows,m2,4418,18
+door_shutter_teak,Teak wood door shutter,doors_windows,m2,4418,18
+door_shutter_wpc,WPC door shutter,doors_windows,m2,3925,18
+door_shutter_fire,Fire-rated door shutter,doors_windows,m2,7308,18
+door_hardware_set,Door hardware set (hinges lock handles stopper),doors_windows,set,8302,18
+window_upvc,uPVC windows incl. glass,doors_windows,sqft,3925,18
+window_aluminium,Aluminium windows incl. glass,doors_windows,sqft,7610,18
+window_wood,Wooden windows incl. glass,doors_windows,sqft,4418,18
+window_steel,MS steel windows incl. glass,doors_windows,sqft,7308,18
+ventilator_louvered,Louvered ventilators,doors_windows,sqft,7610,18
+ms_grill,MS grills,doors_windows,kg,7308,18
+kitchen_platform_granite,Kitchen platform granite top,finishes,m,6802,18
+false_ceiling_gypsum,Gypsum board false ceiling,finishes,sqft,6809,18
+elec_light_point,Electrical light/fan point,electrical,point,9954,18
+elec_socket_point,Electrical 6A socket point,electrical,point,9954,18
+elec_power_point,Electrical 16A power point,electrical,point,9954,18
+elec_ac_point,Electrical AC point,electrical,point,9954,18
+elec_db,Distribution board with MCBs,electrical,nos,8537,18
+sanitary_wc_set,WC set with flush & fittings,plumbing,set,6910,18
+sanitary_basin_set,Wash basin set with fittings,plumbing,set,6910,18
+sanitary_shower_set,Shower/bath fittings set,plumbing,set,8481,18
+kitchen_sink_set,Kitchen sink with tap,plumbing,set,7324,18
+utility_tap_set,Utility bib tap & fittings,plumbing,set,8481,18
+floor_trap,Floor trap with grating,plumbing,nos,3922,18
+plumbing_cpvc,CPVC water supply piping incl. fittings,plumbing,m,3917,18
+plumbing_swr,SWR drainage piping incl. fittings,plumbing,m,3917,18
+fire_fighting_system,Fire-fighting system (indicative),services,m2,9954,18
+hvac_tr,HVAC capacity (per TR),services,nos,8415,18
+lift_per_stop,Passenger lift (per stop),services,nos,8428,18
+labour_mason,Mason (skilled),labour,day,9985,0
+labour_mazdoor,Mazdoor / helper (unskilled),labour,day,9985,0
+labour_carpenter,Carpenter (joinery & fixing),labour,day,9985,0
+labour_bar_bender,Bar bender / steel fixer,labour,day,9985,0
+labour_painter,Painter,labour,day,9985,0
+labour_tiler,Tile & stone flooring mason,labour,day,9985,0
+labour_plumber,Plumber,labour,day,9985,0
+labour_electrician,Electrician,labour,day,9985,0
+labour_welder,Welder / fabricator,labour,day,9985,0
+labour_waterproofing,Waterproofing applicator,labour,day,9985,0
+int_bed_single,Single bed with mattress,interiors,nos,9403,18
+int_bed_queen,Queen bed with mattress,interiors,nos,9403,18
+int_bed_king,King bed with mattress,interiors,nos,9403,18
+int_bunk_bed,Bunk bed with mattresses,interiors,nos,9403,18
+int_nightstand,Bedside table,interiors,nos,9403,18
+int_dresser,Dresser with mirror,interiors,nos,9403,18
+int_wardrobe,Wardrobe – laminate finish (front area),interiors,sqft,9403,18
+int_study_desk,Study desk with chair,interiors,nos,9403,18
+int_armchair,Armchair,interiors,nos,9401,18
+int_sofa_2,Sofa – 2 seater,interiors,nos,9401,18
+int_sofa_3,Sofa – 3 seater,interiors,nos,9401,18
+int_sofa_l,L-shaped sofa,interiors,nos,9401,18
+int_coffee_table,Coffee table,interiors,nos,9403,18
+int_side_table,Side table,interiors,nos,9403,18
+int_tv_unit,TV unit (excluding television),interiors,nos,9403,18
+int_bookshelf,Bookshelf (front area),interiors,sqft,9403,18
+int_pooja_unit,Pooja mandir unit,interiors,nos,9403,18
+int_shoe_rack,Shoe rack,interiors,nos,9403,18
+int_ceiling_fan,Ceiling fan,interiors,nos,8414,18
+int_dining_4,Dining set – 4 seater,interiors,nos,9403,18
+int_dining_6,Dining set – 6 seater,interiors,nos,9403,18
+int_kitchen_base,Modular kitchen base cabinets,interiors,m,9403,18
+int_hob,Gas hob (4 burner),interiors,nos,7321,18
+int_water_purifier,Water purifier (RO),interiors,nos,8421,18
+int_geyser,Water heater (geyser),interiors,nos,8516,18
+int_bathtub,Bathtub with fittings,interiors,nos,3922,18
+int_urinal,Urinal with fittings,interiors,nos,6910,18
+int_office_desk,Office desk with chair,interiors,nos,9403,18
+int_workstation_4,Workstation cluster (4),interiors,nos,9403,18
+int_conference,Conference table (8) with chairs,interiors,nos,9403,18
+int_reception,Reception counter,interiors,nos,9403,18
+int_filing_cabinet,Filing cabinet,interiors,nos,9403,18
+int_inverter,Inverter and battery,interiors,nos,8504,18
+int_split_ac,Split AC (indoor + outdoor unit),interiors,nos,8415,18
+int_floor_lamp,Floor lamp,interiors,nos,9405,18
+int_wall_art,Framed wall art,interiors,nos,9701,18
+int_wall_veneer,Wood veneer wall panelling,interiors,sqft,4412,18
+int_wall_marble,Marble / stone slab wall cladding,interiors,sqft,6802,18
+int_wall_cladding,Brick / stone tile wall cladding,interiors,sqft,6810,18
+int_wallpaper,Wallpaper,interiors,sqft,4814,18
+int_texture_paint,Texture paint finish,interiors,sqft,3210,18
+int_wall_tile,Glazed wall tiles (metro),interiors,sqft,6907,18
+int_wall_light,Wall light,interiors,nos,9405,18
+int_pouf,Pouf / ottoman,interiors,nos,9401,18
+int_storage_bench,Storage bench with cushion,interiors,nos,9401,18
+int_wall_fabric,Fabric wall panels,interiors,sqft,5907,18
+int_wall_moulding,Wall mouldings / wainscot,interiors,sqft,4409,18
+int_cove_light,LED strip light with profile,interiors,m,9405,18
+int_spot_light,LED ceiling spotlight,interiors,nos,9405,18
+int_pendant,Pendant light,interiors,nos,9405,18
+int_chandelier,Chandelier,interiors,nos,9405,18
+int_curtain,Curtains with track (window area),interiors,sqft,6303,18
+int_curtain_sheer,Sheer curtains with track (window area),interiors,sqft,6303,18
+int_blind,Roman / roller blinds,interiors,sqft,6303,18
+site_compound_wall,Compound wall – plastered and painted,external_works,m,9954,18
+site_fence,MS grill fence,external_works,m,9954,18
+site_gate,MS gate – fabricated and fixed,external_works,sqft,7308,18
+site_gate_pillar,Gate pillar with lamp,external_works,nos,9954,18
+site_paving,Paver block paving,external_works,sqft,9954,18
+site_ramp,RCC ramp with anti-skid finish,external_works,sqft,9954,18
+site_security_cabin,Security cabin,external_works,nos,9954,18
+site_lamp_post,Lamp post,external_works,nos,9405,18
+site_bollard_light,Bollard light,external_works,nos,9405,18
+site_lawn,Lawn incl. soil preparation,external_works,sqft,9954,18
+site_planting_bed,Planting bed incl. soil and plants,external_works,sqft,9954,18
+site_hedge,Hedge planting,external_works,m,9954,18
+site_tree,Tree sapling – planted,external_works,nos,0602,0
+site_shrub,Shrub – planted,external_works,nos,0602,0
+site_bench,Garden bench,external_works,nos,9403,18
+site_fountain,Fountain,external_works,nos,9954,18
+site_pergola,Pergola / gazebo,external_works,sqft,9954,18
+site_pool,Swimming pool incl. filtration (water area),external_works,sqft,9954,18
+site_swing,Swing (jhoola),external_works,nos,9403,18
+site_kids_slide,Kids slide,external_works,nos,9508,18
+site_tulsi,Tulsi vrindavan,external_works,nos,6802,18
+site_borewell,Borewell with pump,external_works,nos,9954,18
+site_dg_set,DG set (generator),external_works,nos,8502,18
+site_manhole,Inspection chamber with cover,external_works,nos,9954,18
+site_septic_tank,Septic tank,external_works,nos,9954,18
+site_sump,Underground sump,external_works,nos,9954,18
+site_rainwater_pit,Rainwater harvesting pit,external_works,nos,9954,18
+site_solar,Rooftop solar panels – installed (panel area),external_works,sqft,8541,5
+site_meter_panel,Electrical meter panel,external_works,nos,8537,18
+site_water_tank,Overhead water tank with stand,external_works,nos,3925,18
+site_ev_charger,EV charger,external_works,nos,8504,5

@@ -1,0 +1,18 @@
+# secrets and per-machine settings
+.env
+.env.*
+!.env.example
+backend/.cargo/config.toml
+
+# uploaded client drawings and photos
+backend/data/
+
+# build output, logs, database dumps
+node_modules/
+target/
+*.log
+*.dump
+__pycache__/
+
+# the web app has its own repository, cloned into this folder
+/frontend/

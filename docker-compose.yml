@@ -1,0 +1,59 @@
+# Set POSTGRES_PASSWORD, JWT_SECRET, INTERNAL_KEY and ADMIN_PASSWORD in a .env
+# file next to this one. DWG import needs a converter added to the cad image.
+x-service: &service
+  restart: unless-stopped
+  environment: &env
+    BIND_ADDR: 0.0.0.0
+    DATABASE_URL: postgres://estimator:${POSTGRES_PASSWORD:?}@postgres:5432/estimator
+    JWT_SECRET: ${JWT_SECRET:?}
+    INTERNAL_KEY: ${INTERNAL_KEY:?}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    IDENTITY_URL: http://identity:8101
+    PROJECTS_URL: http://projects:8102
+    CAD_URL: http://cad:8103
+    PRICING_URL: http://pricing:8104
+    ESTIMATION_URL: http://estimation:8105
+    DESIGN_URL: http://design:8106
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment: { POSTGRES_USER: estimator, POSTGRES_DB: estimator, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U estimator"], interval: 5s, retries: 12 }
+  gateway:
+    <<: *service
+    build: { context: backend, args: { SERVICE: gateway } }
+    ports: ["8080:8080"]
+  identity:
+    <<: *service
+    build: { context: backend, args: { SERVICE: identity-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+  projects:
+    <<: *service
+    build: { context: backend, args: { SERVICE: projects-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+    volumes: ["files:/app/data"]
+  cad:
+    <<: *service
+    build: { context: backend, args: { SERVICE: cad-service } }
+  pricing:
+    <<: *service
+    build: { context: backend, args: { SERVICE: pricing-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+  estimation:
+    <<: *service
+    build: { context: backend, args: { SERVICE: estimation-service } }
+  design:
+    <<: *service
+    build: { context: backend, args: { SERVICE: design-service } }
+    environment:
+      <<: *env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+volumes:
+  db:
+  files:

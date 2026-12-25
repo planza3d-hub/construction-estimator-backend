@@ -1,0 +1,19 @@
+[package]
+name = "estimation"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+shared.workspace = true
+geometry.workspace = true
+intake.workspace = true
+location.workspace = true
+norms.workspace = true
+rules.workspace = true
+takeoff.workspace = true
+pricing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rust_decimal.workspace = true
+chrono.workspace = true

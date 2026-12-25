@@ -1,0 +1,106 @@
+item,code,basis,group,description
+bed-single,int_bed_single,nos,interiors,Single bed with mattress
+bed-queen,int_bed_queen,nos,interiors,Queen bed with mattress
+bed-king,int_bed_king,nos,interiors,King bed with mattress
+bunk-bed,int_bunk_bed,nos,interiors,Bunk bed with mattresses
+nightstand,int_nightstand,nos,interiors,Bedside table
+dresser,int_dresser,nos,interiors,Dresser with mirror
+wardrobe,int_wardrobe,front,interiors,Wardrobe – laminate finish (front area)
+study-desk,int_study_desk,nos,interiors,Study desk with chair
+armchair,int_armchair,nos,interiors,Armchair
+sofa-2,int_sofa_2,nos,interiors,Sofa – 2 seater
+sofa-3,int_sofa_3,nos,interiors,Sofa – 3 seater
+sofa-l,int_sofa_l,nos,interiors,L-shaped sofa
+coffee-table,int_coffee_table,nos,interiors,Coffee table
+side-table,int_side_table,nos,interiors,Side table
+floor-lamp,int_floor_lamp,nos,interiors,Floor lamp
+wall-art,int_wall_art,nos,interiors,Framed wall art
+tv-unit,int_tv_unit,nos,interiors,TV unit (excluding television)
+bookshelf,int_bookshelf,front,interiors,Bookshelf (front area)
+wall-light,int_wall_light,nos,interiors,Wall light
+pouf,int_pouf,nos,interiors,Pouf / ottoman
+storage-bench,int_storage_bench,nos,interiors,Storage bench with cushion
+pooja-unit,int_pooja_unit,nos,interiors,Pooja mandir unit
+shoe-rack,int_shoe_rack,nos,interiors,Shoe rack
+ceiling-fan,int_ceiling_fan,nos,interiors,Ceiling fan
+dining-4,int_dining_4,nos,interiors,Dining set – 4 seater
+dining-round,int_dining_4,nos,interiors,Dining set – 4 seater
+dining-6,int_dining_6,nos,interiors,Dining set – 6 seater
+counter,int_kitchen_base,run,interiors,Modular kitchen base cabinets
+counter-l,int_kitchen_base,run_l,interiors,Modular kitchen base cabinets
+island,int_kitchen_base,run,interiors,Modular kitchen base cabinets
+hob,int_hob,nos,interiors,Gas hob (4 burner)
+water-purifier,int_water_purifier,nos,interiors,Water purifier (RO)
+geyser,int_geyser,nos,interiors,Water heater (geyser)
+bathtub,int_bathtub,nos,interiors,Bathtub with fittings
+urinal,int_urinal,nos,interiors,Urinal with fittings
+office-desk,int_office_desk,nos,interiors,Office desk with chair
+workstation-4,int_workstation_4,nos,interiors,Workstation cluster (4)
+conference,int_conference,nos,interiors,Conference table (8) with chairs
+reception,int_reception,nos,interiors,Reception counter
+cabinet,int_filing_cabinet,nos,interiors,Filing cabinet
+inverter,int_inverter,nos,interiors,Inverter and battery
+ac-outdoor,int_split_ac,nos,interiors,Split AC (indoor + outdoor unit)
+compound-wall,site_compound_wall,run,external_works,Compound wall – plastered and painted
+fence,site_fence,run,external_works,MS grill fence
+gate-double,site_gate,front,external_works,MS gate – fabricated and fixed
+gate-sliding,site_gate,front,external_works,MS gate – fabricated and fixed
+gate-wicket,site_gate,front,external_works,MS gate – fabricated and fixed
+pillar,site_gate_pillar,nos,external_works,Gate pillar with lamp
+driveway,site_paving,plan,external_works,Paver block paving
+footpath,site_paving,plan,external_works,Paver block paving
+parking-bay,site_paving,plan,external_works,Paver block paving
+ramp,site_ramp,plan,external_works,RCC ramp with anti-skid finish
+security-cabin,site_security_cabin,nos,external_works,Security cabin
+street-light,site_lamp_post,nos,external_works,Lamp post
+garden-lamp,site_lamp_post,nos,external_works,Lamp post
+bollard-light,site_bollard_light,nos,external_works,Bollard light
+lawn,site_lawn,plan,external_works,Lawn incl. soil preparation
+flower-bed,site_planting_bed,plan,external_works,Planting bed incl. soil and plants
+hedge,site_hedge,run,external_works,Hedge planting
+tree,site_tree,nos,external_works,Tree sapling – planted
+tree-small,site_tree,nos,external_works,Tree sapling – planted
+palm,site_tree,nos,external_works,Tree sapling – planted
+shrub,site_shrub,nos,external_works,Shrub – planted
+bench,site_bench,nos,external_works,Garden bench
+fountain,site_fountain,nos,external_works,Fountain
+pergola,site_pergola,plan,external_works,Pergola / gazebo
+gazebo,site_pergola,plan,external_works,Pergola / gazebo
+pool,site_pool,plan,external_works,Swimming pool incl. filtration (water area)
+swing,site_swing,nos,external_works,Swing (jhoola)
+kids-slide,site_kids_slide,nos,external_works,Kids slide
+tulsi,site_tulsi,nos,external_works,Tulsi vrindavan
+borewell,site_borewell,nos,external_works,Borewell with pump
+dg-set,site_dg_set,nos,external_works,DG set (generator)
+manhole,site_manhole,nos,external_works,Inspection chamber with cover
+septic,site_septic_tank,nos,external_works,Septic tank
+sump,site_sump,nos,external_works,Underground sump
+rainwater-pit,site_rainwater_pit,nos,external_works,Rainwater harvesting pit
+solar,site_solar,plan,external_works,Rooftop solar panels – installed (panel area)
+transformer,site_meter_panel,nos,external_works,Electrical meter panel
+water-tank,site_water_tank,nos,external_works,Overhead water tank with stand
+ev-charger,site_ev_charger,nos,external_works,EV charger
+wc,,skip,already_counted,
+wc-indian,,skip,already_counted,
+basin,,skip,already_counted,
+vanity,,skip,already_counted,
+shower,,skip,already_counted,
+sink,,skip,already_counted,
+lift,,skip,already_counted,
+stair-dogleg,,skip,already_counted,
+stair-spiral,,skip,already_counted,
+fridge,,skip,owner_supplied,
+washing-machine,,skip,owner_supplied,
+rug,,skip,owner_supplied,
+potted-plant,,skip,owner_supplied,
+planter,,skip,owner_supplied,
+treadmill,,skip,owner_supplied,
+bicycle,,skip,owner_supplied,
+car-hatch,,skip,owner_supplied,
+car-sedan,,skip,owner_supplied,
+car-suv,,skip,owner_supplied,
+motorbike,,skip,owner_supplied,
+scooter,,skip,owner_supplied,
+auto-rickshaw,,skip,owner_supplied,
+tempo,,skip,owner_supplied,
+stair-straight,,skip,already_counted,

@@ -1,0 +1,206 @@
+# API Contract – v1
+
+Base URL: `http://localhost:8080/api/v1` (the gateway; see [architecture.md](architecture.md) for the services behind it) · JSON everywhere (snake_case) · Auth: `Authorization: Bearer <jwt>` on every route except `/auth/login` and `/health`.
+
+Errors: HTTP 4xx/5xx with body `{ "error": { "code": "string", "message": "string", "details": any|null } }`.
+
+Lengths are **metres**, areas **m²**, volumes **m³**, money is a **string decimal** in INR (e.g. `"1234567.50"`).
+
+---
+
+## Auth (identity service)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/auth/login` | `{ email, password }` | `{ token, user: User }` |
+| GET | `/auth/me` | – | `User` |
+| GET | `/users` (admin) | – | `User[]` |
+| POST | `/users` (admin) | `{ email, name, password, role }` | `User` |
+| PATCH | `/users/{id}` (admin) | `{ role?, active?, password? }` | `User` |
+| PUT | `/auth/password` | `{ current, new }` | 204 |
+
+`User = { id, email, name, role: "admin" | "estimator" | "viewer", active: bool, created_at }`
+
+Development seed user: `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `backend/.env` (change on first deploy).
+
+## Reference data
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/health` | `{ status: "ok"|"degraded", version, services: { [name]: bool } }` |
+| GET | `/locations` | `{ version, reviewed, notes, states: State[] }` |
+| GET | `/locations/resolve?state=MH&city=Pune` | `{ site: SiteContext, exact_match: bool }` |
+| GET | `/intake/options` | choice lists – see below |
+| GET | `/intake/defaults?subtype=apartment_mid_rise` | `ProjectIntake` pre-filled for the property type |
+| POST | `/intake/validate` | body `{ intake, plans? }` → `Issue[]` |
+| GET | `/norms` | the active norms book (coefficients, catalogue) |
+
+`State = { code, name, kind: "state"|"union_territory", sand_unit: "m3"|"brass"|"cft"|"tonne", common_masonry: string[], cities: City[] }`
+`City = { name, district, seismic_zone: 2..5, wind_speed: number, coastal: bool }`
+`SiteContext = { state_code, state_name, city, seismic_zone, wind_speed, coastal, sand_unit, common_masonry, data_reviewed }`
+
+`/intake/options` returns an object; every key holds `[{ value, label }]` (property_subtype items also have `category`):
+`site_setting, exposure, property_category, property_subtype, structural_system, soil_type, foundation_type, concrete_supply, cement_type, concrete_grade, steel_grade, masonry_unit, sand_type, waterproofing, finish_package, flooring_material, interior_paint, exterior_paint, door_frame, door_shutter, window_material, rate_source, room_kind`.
+
+`Issue = { severity: "info"|"warning"|"error", code, message, field?: string }` – `field` is a dotted intake path such as `building.typical_floor_height`.
+
+## ProjectIntake (wizard payload)
+
+```jsonc
+{
+  "location":  { "state_code": "MH", "city": "Pune", "district": null, "pincode": "411001",
+                 "site_setting": "urban", "seismic_zone": null, "wind_speed": null, "coastal": null, "exposure": null },
+  "property":  { "category": "residential", "subtype": "apartment_low_rise", "units": 20 },
+  "building":  { "floors_above_ground": 5, "basements": 0, "stilt_parking": true,
+                 "ground_floor_height": 3.0, "typical_floor_height": 3.0, "basement_height": 3.3,
+                 "plinth_height": 0.45, "parapet_height": 1.0, "lifts": 1, "declared_built_up_area": null },
+  "structure": { "system": "rcc_frame", "soil": "medium", "soil_report_available": false,
+                 "safe_bearing_capacity": null, "foundation": "isolated", "foundation_depth": 1.5,
+                 "structural_drawings_available": false, "slab_thickness": 0.125, "beam_depth": 0.45,
+                 "beam_width": null, "column_width": 0.23, "column_depth": 0.45,
+                 "plinth_beam_width": 0.23, "plinth_beam_depth": 0.35, "lintel_depth": 0.15, "lintel_bearing": 0.15,
+                 "provide_sunshades": true, "sunshade_projection": 0.6,
+                 "pile_diameter": 0.5, "pile_depth": 12, "piles_per_column": 2, "raft_thickness": 0.6, "rcc_wall_thickness": 0.15 },
+  "materials": { "concrete_supply": "ready_mix", "cement_type": "opc53",
+                 "grades": { "pcc": "m10", "footing": "m25", "column": "m25", "beam": "m25", "slab": "m25", "lintel": "m20" },
+                 "steel_grade": "fe500_d",
+                 "external_masonry": { "unit": "red_clay_brick", "size_mm": null },
+                 "internal_masonry": { "unit": "red_clay_brick", "size_mm": null },
+                 "partition_masonry": { "unit": "red_clay_brick", "size_mm": null },
+                 "mortar_ratio": 6, "sand_type": "m_sand",
+                 "plaster": { "internal_mm": 12, "internal_ratio": 6, "external_mm": 20, "external_ratio": 4,
+                              "ceiling_mm": 6, "ceiling_ratio": 3, "gypsum_internal": false },
+                 "waterproofing": "cementitious", "anti_termite_treatment": true },
+  "finishes":  { "package": "standard", "flooring": { "bedroom": "wooden" }, "skirting_height": 0.1,
+                 "toilet_dado_height": 2.1, "kitchen_dado_height": 0.6,
+                 "interior_paint": null, "exterior_paint": null, "door_frame": null, "door_shutter": null,
+                 "window_material": null, "window_grills": true, "false_ceiling_rooms": [], "kitchen_platform_length": 3.0 },
+  "openings":  { "door_height": 2.1, "window_height": 1.2, "window_sill": 0.9,
+                 "ventilator_height": 0.45, "ventilator_sill": 1.8,
+                 "schedule": [ { "tag": "D1", "width": 1.0, "height": 2.1, "sill": 0 } ] },
+  "services":  { "electrical": true, "plumbing": true, "fire_fighting": false, "hvac": false, "external_development": false, "interiors": true },
+  "cost":      { "rate_source": "company_rates", "rate_date": null, "escalation_pct_per_year": 0,
+                 "months_to_construction_midpoint": 0, "include_gst": true, "include_transport": true,
+                 "contingency_pct": 3, "wastage_overrides": {} }
+}
+```
+Note on enum spellings (serde snake_case): `m7_5, m10 … m40`, `fe500, fe500_d, fe550_d`, `opc43, opc53, ppc, psc`, `m_sand, river_sand`, `vitrified600, vitrified800`. Always take values from `/intake/options` rather than hard-coding.
+
+## FloorPlan (geometry)
+
+```jsonc
+{
+  "id": "plan_…", "name": "Typical floor", "levels": 4,
+  "walls":    [ { "id": "w1", "start": {"x":0,"y":0}, "end": {"x":10,"y":0}, "thickness": 0.23,
+                  "kind": "external"|"internal"|"partition", "height": null } ],
+  "openings": [ { "id": "o1", "wall_id": "w1", "kind": "door"|"window"|"ventilator"|"sliding_door"|"opening",
+                  "tag": "D1", "position": 2.5, "width": 1.0, "height": null, "sill": null } ],
+  "rooms":    [ { "id": "r1", "name": "Bedroom 1", "kind": "bedroom", "polygon": [{"x":0.1,"y":0.1}, …] } ],
+  "columns":  [ { "id": "c1", "center": {"x":0,"y":0}, "width": 0.23, "depth": 0.45 } ],
+  "staircases": 1,
+  "source":   { "kind": "dxf"|"dwg"|"pdf"|"image"|"manual", "file_id": "…", "file_name": "…", "detected_unit": "mm" },
+  "underlay": { "file_id": "…", "metres_per_pixel": 0.01, "origin": {"x":0,"y":0}, "opacity": 0.5 }
+}
+```
+Plan coordinates: metres, Y axis points **up** (CAD convention) – the editor must flip Y for screen. `position` = distance from wall start to opening centre.
+
+## Projects (projects service)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/projects` | – | `ProjectSummary[]` |
+| POST | `/projects` | `{ name, client_name?, intake? }` | `Project` |
+| GET | `/projects/{id}` | – | `Project` |
+| PATCH | `/projects/{id}` | `{ name?, client_name?, status? }` | `Project` |
+| DELETE | `/projects/{id}` | – | 204 |
+| PUT | `/projects/{id}/intake` | `ProjectIntake` | `{ project: Project, issues: Issue[] }` |
+| GET | `/projects/{id}/plans` | – | `FloorPlan[]` (ordered bottom→top), each with `version` |
+| POST | `/projects/{id}/plans` | `FloorPlan` (manual / empty) | `FloorPlan` |
+| POST | `/projects/{id}/plans/import` | multipart: `file` (.dwg / .dxf / .pdf), `name`, `levels`, `unit?` (`mm`/`cm`/`m`/`in`/`ft`, overrides auto-detect) | `{ plan: FloorPlan, report: ImportReport }` |
+| POST | `/projects/{id}/plans/underlay` | multipart `file` (png/jpg/pdf page image), `name`, `levels` | `FloorPlan` with `underlay` set, no walls |
+| PUT | `/projects/{id}/plans/{plan_id}?version=` | `FloorPlan` | `FloorPlan` with its new `version`. 409 `changed` when `version` is given and someone else saved the plan since. Without `version` the plan is overwritten. |
+| DELETE | `/projects/{id}/plans/{plan_id}` | – | 204 |
+| PUT | `/projects/{id}/plans/order` | `{ plan_ids: string[] }` | `FloorPlan[]` |
+| POST | `/geometry/detect-rooms` | `{ plan: FloorPlan }` | `{ rooms: Room[] }` |
+| POST | `/geometry/analyze` | `{ plan: FloorPlan }` | `{ metrics: FloorMetrics, issues: Issue[] }` |
+| GET | `/files/{file_id}` | – | raw file (underlay images) |
+
+`Project = { id, name, client_name, status: "draft"|"in_review"|"approved"|"archived", intake: ProjectIntake, created_by, created_at, updated_at, latest_estimate: EstimateSummary|null }`
+`ProjectSummary = { id, name, client_name, status, city, state_code, subtype, floors, updated_at, latest_total: string|null, latest_estimate_at: string|null }`
+`ImportReport = { detected_unit, scale_to_m, walls, openings, rooms, columns, layers: { name, entities, role: "wall"|"door"|"window"|"column"|"room"|"text"|"ignored" }[], issues: Issue[] }`
+`FloorMetrics = { walls: {id, kind, thickness, gross_length, net_length, deductions:{reason,length}[]}[], rooms: {id,name,kind,area,perimeter,opening_ids}[], carpet_area, wall_footprint_area, built_up_area, external_centerline, external_face_length, envelope_closed, external_thickness, openings: … }`
+
+## Estimates (estimation + pricing + reporting services)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/projects/{id}/estimates` | `{ label? }` | `Estimate` (computed from saved intake + plans, stored as new revision) |
+| GET | `/projects/{id}/estimates` | – | `EstimateSummary[]` (newest first) |
+| GET | `/estimates/{estimate_id}` | – | `Estimate` |
+| GET | `/estimates/{estimate_id}/export.xlsx` | – | Excel BOQ (binary) |
+| GET | `/estimates/compare?a={id}&b={id}` | – | `{ a: EstimateSummary, b: EstimateSummary, materials: { code, name, unit, qty_a, qty_b, amount_a, amount_b }[] }` |
+| POST | `/estimate/preview` | `{ intake, plans }` | `Estimate` (not saved – live preview in editor) |
+
+```jsonc
+Estimate = {
+  "id": "…", "project_id": "…", "revision": 3, "label": "After client changes", "created_at": "…",
+  "site": SiteContext, "basis": { /* resolved spec: exposure, grades after upgrades, sand unit … */ },
+  "summary": {
+    "built_up_area_m2": 1234.5, "built_up_area_sqft": 13288.0, "storeys": 6,
+    "material_cost": "…", "gst": "…", "transport": "…", "contingency": "…", "grand_total": "…",
+    "cost_per_sqft": "…", "cost_per_m2": "…", "currency": "INR"
+  },
+  "materials": [                       // ← the consolidated "count of each material"
+    { "code": "cement_opc53", "name": "Cement OPC 53", "category": "cement", "unit": "bag",
+      "quantity": 4520, "purchase_quantity": 4520, "purchase_unit": "bag",
+      "rate": "390.00", "rate_unit": "bag", "rate_source": "Company rates · Pune · 2026-12-01",
+      "amount": "…", "gst_pct": 18, "gst": "…", "total": "…", "confidence": "derived",
+      "breakdown": [ { "work_head": "masonry", "quantity": 812 }, … ] }
+  ],
+  "boq": [                              // ← work-wise bill of quantities
+    { "work_head": "masonry", "title": "Brick masonry", "items": [
+        { "id": "…", "description": "230 mm red clay brick masonry in CM 1:6", "floor": "Typical floor ×4",
+          "quantity": 210.4, "unit": "m3", "confidence": "measured",
+          "derivation": { "formula": "…", "inputs": [ {name, value, unit} ], "references": ["IS 1200 (Part 3)"] },
+          "materials": [ { "code": "brick_red_clay", "quantity": 105200, "unit": "nos" } ] } ] }
+  ],
+  "by_floor": [ { "plan_id": "…", "name": "Typical floor", "levels": 4, "built_up_area_m2": …, "amount": "…" } ],
+  "by_work_head": [ { "work_head": "masonry", "title": "Masonry", "amount": "…", "share_pct": 18.2 } ],
+  "issues": Issue[],
+  "missing_rates": [ { "code", "name" } ],
+  "norms_version": "…", "rates_version": "…"
+}
+EstimateSummary = { id, project_id, revision, label, created_at, grand_total, cost_per_sqft, built_up_area_sqft }
+```
+`confidence` ∈ `measured | derived | estimated | indicative`.
+Work heads (ordered): `earthwork, foundation, rcc_frame, masonry, plaster, flooring, waterproofing, doors_windows, painting, electrical, plumbing, interiors, external_works, miscellaneous`.
+
+## Rates (pricing service)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/rates?state=MH&city=Pune&source=company_rates` | – | `RateRow[]` effective today for that location (city → state → national fallback) |
+| GET | `/rates/materials` | – | `MaterialCatalogItem[]` (code, name, category, default unit, hsn, gst_pct) |
+| PUT | `/rates` (admin/estimator) | `RateUpsert[]` | `RateRow[]` |
+| POST | `/rates/import` | multipart `file` (.csv: `code,state_code,city,unit,rate,effective_from,source`) | `{ imported, errors: {row, message}[] }` |
+| GET | `/rates/export.csv?state=&city=` | – | CSV |
+
+`RateRow = { id, code, name, category, state_code|null, city|null, unit, rate: string, gst_pct, effective_from, source: "company_rates"|"state_sor"|"cpwd_dsr", sample: bool, updated_at }`
+`sample: true` marks seed rates that are placeholders and must be replaced by the client.
+
+## Warnings added in December 2026
+
+`Issue.code` values the screens and the BOQ can show. None of them blocks a calculation.
+
+| Code | Meaning |
+|---|---|
+| `import.balconies` | Single lines outside the walls were read as balcony edges (walls 1.0 m high) |
+| `import.doors_inferred` | The drawing marks no doors; door-wide gaps were read as doors |
+| `import.rooms_guessed` | The drawing names no rooms; types were guessed from size and doors (CAD files only) |
+| `plan.rooms_detected` | The plan had walls but no rooms, so the calculation found them from the walls |
+| `plan.area_without_rooms` | Part of the area inside the outer walls belongs to no room |
+| `plan.rooms_beyond_walls` | Rooms cover more than the walls enclose (usually walls moved after rooms were made) |
+| `structure.columns_missing` | Columns are drawn, but some outside corners have none |
+| `structure.footings_too_big` | Separate footings do not suit the load and soil: use a raft or piles |
+
+A saved BOQ is out of date when `project.updated_at` is later than the estimate's `created_at`. Saving unchanged plans or answers does not move `updated_at`.
