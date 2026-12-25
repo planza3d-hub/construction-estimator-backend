@@ -28,7 +28,8 @@ port and the addresses of the others. Railway makes the secrets itself.
 
 ## First time
 
-1. **Plan:** Hobby or higher. The Free plan allows 3 services; this needs 9.
+1. **Plan:** Hobby or higher. The trial allows 5 services in a project and the
+   Free plan 3; this needs 9.
 2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
    read both repositories.
 3. **Tools** (Node 22 or newer), in the backend repository:

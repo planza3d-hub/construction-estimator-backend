@@ -128,7 +128,7 @@ export default defineRailway(() => {
 
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
-    variables: { ignore: ["RAILWAY_*", "design/ANTHROPIC_API_KEY"] },
+    variables: { ignore: ["design/ANTHROPIC_API_KEY"] },
     resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design]), group("Data", [db, files])],
   });
 });
