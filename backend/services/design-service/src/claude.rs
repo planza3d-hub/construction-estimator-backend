@@ -40,7 +40,7 @@ a curved ribbed corner and light line), sliding (two sliding doors with a ribbed
 lit mirror, beside the wardrobe) or desk (wall-hung with a mirror cabinet)
   beds: cane (cane panels and hung bedside tables), panelled (upright cloth panels), upholstered; nightstand floating; \
 wall-light wave or line; pouf drum; ceiling-fan blades; rug also arc or worn (faded woven pattern); shoe-rack louvre; storage-bench cushioned
-  second: colour of the shutters or drawers (wardrobe, dresser, shoe-rack, tv-unit), the headboard (panelled, upholstered) or the throw (cane)
+  second: colour of the shutters or drawers (wardrobe, dresser, shoe-rack, tv-unit), the headboard (panelled, upholstered), the throw (cane), or the back and boards of a bookshelf when its frame has another colour
   materials: cloth or leather for seats; wood, stone or paint for tables and units; metal for lamps (its colour is the \
 metal's colour); rug for rugs; paint for plants and art (for a plant its pot's colour, for art its main colour)
 - kitchen: fill it in when the room to be designed is a kitchen, otherwise null. The software places the units along \
