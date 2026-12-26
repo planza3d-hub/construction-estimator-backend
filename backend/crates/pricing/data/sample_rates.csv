@@ -213,3 +213,6 @@ site_solar,sqft,450
 site_meter_panel,nos,40000
 site_water_tank,nos,15000
 site_ev_charger,nos,35000
+int_wall_sheet,sqft,220
+int_wall_boxing,sqft,140
+int_globe_light,nos,12000

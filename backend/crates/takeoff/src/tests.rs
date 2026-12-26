@@ -329,6 +329,16 @@ fn a_room_design_is_measured() {
     assert!(t.items.iter().any(|x| x.id.starts_with("floor-marble-")));
     assert!(t.items.iter().any(|x| x.id.starts_with("misc-false-ceiling-")));
 
+    // a round-cornered niche: its back, the boxing around it, a cluster of globes
+    p.designs[0].feature = FeatureWall { place: "tv".into(), style: "arch".into(), material: "stone_sheet".into(), color: "#808080".into(), centre: None, glow: false };
+    p.designs[0].light.fixture = "globes".into();
+    let t = run(&i, &[p.clone()]);
+    let q = |code: &str| item(&t, &format!("design-{code}-")).quantity;
+    let sheet = q("int_wall_sheet");
+    assert!(sheet > 0.8 * 2.44 * (low - 0.26) && sheet < 2.44 * (low - 0.26), "niche {sheet}");
+    assert!(sheet + q("int_wall_boxing") <= (x1 - x0) * low + 1e-6);
+    assert!((q("int_globe_light") - 1.0).abs() < 1e-9);
+
     i.services.interiors = false;
     assert!(!run(&i, &[p]).items.iter().any(|x| x.id.starts_with("design-")));
 }

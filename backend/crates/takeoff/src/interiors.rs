@@ -19,6 +19,7 @@ pub(crate) fn flooring(material: &str) -> Option<FlooringMaterial> {
     Some(match material {
         "marble_white" | "marble_beige" | "marble_black" | "travertine" => FlooringMaterial::Marble,
         "granite" => FlooringMaterial::Granite,
+        "vitrified" => FlooringMaterial::Vitrified800,
         "planks" | "herringbone" => FlooringMaterial::Wooden,
         _ => return None,
     })
@@ -33,20 +34,23 @@ fn wall_code(material: &str, style: &str) -> Option<&'static str> {
         "walnut" | "oak" | "teak" => "int_wall_veneer",
         "marble_white" | "marble_beige" | "marble_black" | "travertine" => "int_wall_marble",
         "brick" | "stone" => "int_wall_cladding",
+        "stone_sheet" => "int_wall_sheet",
         "wallpaper" | "grasscloth" => "int_wallpaper",
         "texture_paint" => "int_texture_paint",
         "linen" => "int_wall_fabric",
         "tile" => "int_wall_tile",
-        _ if matches!(style, "moulding" | "panels" | "fluted") => "int_wall_moulding",
+        _ if matches!(style, "moulding" | "panels" | "fluted" | "arch") => "int_wall_moulding",
         _ => return None,
     })
 }
 
-const DESCRIPTIONS: [(&str, &str, Unit); 15] = [
+const DESCRIPTIONS: [(&str, &str, Unit); 18] = [
     ("int_wall_veneer", "Wood veneer wall panelling", Unit::M2),
     ("int_wall_marble", "Marble / stone slab on wall", Unit::M2),
     ("int_wall_cladding", "Brick / stone wall cladding", Unit::M2),
     ("int_wallpaper", "Wallpaper", Unit::M2),
+    ("int_wall_sheet", "Stone-look glossy sheet on wall", Unit::M2),
+    ("int_wall_boxing", "Gypsum boxing around wall niche", Unit::M2),
     ("int_texture_paint", "Texture paint finish", Unit::M2),
     ("int_wall_fabric", "Fabric wall panels", Unit::M2),
     ("int_wall_tile", "Glazed wall tiles", Unit::M2),
@@ -55,6 +59,7 @@ const DESCRIPTIONS: [(&str, &str, Unit); 15] = [
     ("int_spot_light", "LED ceiling spotlights", Unit::Nos),
     ("int_pendant", "Pendant light", Unit::Nos),
     ("int_chandelier", "Chandelier", Unit::Nos),
+    ("int_globe_light", "Hanging light – cluster of 3 glass globes", Unit::Nos),
     ("int_curtain", "Curtains with track", Unit::M2),
     ("int_curtain_sheer", "Sheer curtains with track", Unit::M2),
     ("int_blind", "Blinds", Unit::M2),
@@ -115,6 +120,17 @@ fn tv_marble(width: f64, height: f64) -> f64 {
     (width - shelves).max(0.0) * (height - 0.55 - 0.47).max(0.0)
 }
 
+/// Back of the round-cornered niche behind a television `width` wide, on a
+/// wall `len` long (same sizes as `NICHE` in `room-surfaces.ts`).
+fn niche(width: f64, len: f64, height: f64) -> f64 {
+    let w = (2.0 * ((width / 2.0 + 0.22).max(1.0) + 0.1)).min(len - 0.24);
+    if w < 1.2 {
+        return 0.0;
+    }
+    let r = 0.42_f64.min(w / 3.0);
+    (w * (height - 0.26) - 2.0 * r * r * (1.0 - std::f64::consts::FRAC_PI_4)).max(0.0)
+}
+
 fn measure(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], d: &RoomDesign, top: f64, add: &mut impl FnMut(&'static str, f64)) {
     let n = room.polygon.len();
     let edges: Vec<Edge> = (0..n)
@@ -135,7 +151,16 @@ fn measure(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], d: &RoomDes
     }
     if let Some((k, width)) = feature {
         let mut rest = net(k);
-        if let Some(c) = &d.feature.centre {
+        let arch = d.feature.style == "arch";
+        if arch {
+            let inside = niche(width, edges[k].len, low).min(rest);
+            add("int_wall_boxing", rest - inside);
+            if let Some(code) = wall_code(&d.wall.material, "plain") {
+                add(code, rest - inside);
+            }
+            rest = inside;
+        }
+        if let Some(c) = d.feature.centre.as_ref().filter(|_| !arch) {
             let half = (width / 2.0 + 0.22).max(1.0).min(edges[k].len * 0.34);
             let slab = (2.0 * half * low).min(rest);
             rest -= slab;
@@ -179,6 +204,8 @@ fn measure(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], d: &RoomDes
     match d.light.fixture.as_str() {
         "pendant" => add("int_pendant", 1.0),
         "chandelier" => add("int_chandelier", 1.0),
+        // three glass globes on one plate
+        "globes" => add("int_globe_light", 1.0),
         _ => {}
     }
     for h in holes.iter().filter(|h| h.outside_window) {

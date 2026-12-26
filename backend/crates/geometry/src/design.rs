@@ -17,7 +17,7 @@ pub struct DesignFinish {
 pub struct FeatureWall {
     /// none, tv, sofa, bed
     pub place: String,
-    /// plain, panels, fluted, moulding, mural
+    /// plain, panels, fluted, moulding, mural, arch
     pub style: String,
     pub material: String,
     pub color: String,
@@ -44,7 +44,7 @@ pub struct DesignCeiling {
 pub struct DesignLight {
     /// warm, neutral, cool
     pub tone: String,
-    /// none, pendant, chandelier
+    /// none, pendant, chandelier, globes
     pub fixture: String,
 }
 

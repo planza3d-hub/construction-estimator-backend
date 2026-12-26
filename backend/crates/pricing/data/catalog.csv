@@ -193,3 +193,6 @@ site_solar,Rooftop solar panels – installed (panel area),external_works,sqft,8
 site_meter_panel,Electrical meter panel,external_works,nos,8537,18
 site_water_tank,Overhead water tank with stand,external_works,nos,3925,18
 site_ev_charger,EV charger,external_works,nos,8504,5
+int_wall_sheet,Stone-look glossy wall sheet,interiors,sqft,4823,18
+int_wall_boxing,Gypsum boxing around wall niche,interiors,sqft,6809,18
+int_globe_light,Hanging light – cluster of 3 glass globes,interiors,nos,9405,18

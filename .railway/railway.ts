@@ -121,7 +121,7 @@ export default defineRailway(() => {
     env: {
       PORT: "3000",
       NEXT_PUBLIC_API_URL: "/api/v1",
-      NEXT_PUBLIC_APP_NAME: "Construction Estimator",
+      NEXT_PUBLIC_APP_NAME: "Planza3D",
       API_INTERNAL_URL: address("gateway", 8080),
     },
   });

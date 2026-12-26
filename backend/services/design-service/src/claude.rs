@@ -24,20 +24,23 @@ design, seen from different sides or taken from one video.
 How the software uses your description:
 - wall: the finish of the ordinary walls. feature: the one special wall, `place` says which furniture stands in front \
 of it. `style` fluted = narrow vertical ribs or slats, panels = wide boards with fine joints, moulding = classic frames \
-on the wall, mural = a painted wallpaper of palms in a wood frame, plain = the material as one surface. `centre` is a slab of another material in the middle of that wall. \
+on the wall, mural = a painted wallpaper of palms in a wood frame, arch = a shallow niche with large rounded upper corners, its back in another material, plain = the material as one surface. `centre` is a slab of another material in the middle of that wall. \
 When no wall is special, use place none and repeat the ordinary wall finish.
 - ceiling: cove = a lower border around the room with an open slot, usually with hidden light; tray = a lower border \
 with a closed edge; round = a lower border with rounded inner corners and thin light lines; plain = flat.
+- light_fixture: pendant = one hanging lamp, chandelier = arms or crystals, globes = several glass balls on cords at \
+different heights.
+- stone_sheet is a cloudy, glossy stone-look sheet or laminate without veins; marble has veins. Floor vitrified = plain glossy tiles without veins.
 - furniture: only pieces you can see. Give each kind of piece once, with its count.
   styles of sofas and armchairs: modern (straight, slim), soft (thick and rounded), classic (rolled arms, turned legs)
-  coffee-table: rectangle or round; tv-unit: floating (wall-hung), standing, or wall (a whole wall of ribs, marble and lit shelves around the television; then feature place is none); rug: plain or border
-  side-table round, bookshelf open or lit (narrow, with a light strip), floor-lamp shade, potted-plant leafy, wall-art abstract or leaf
+  coffee-table: rectangle or round; tv-unit: floating (wall-hung), standing, capsule (long and low with half-round ends on short legs), or wall (a whole wall of ribs, marble and lit shelves around the television; then feature place is none); rug: plain or border
+  side-table round, bookshelf open or lit (narrow, with a light strip), floor-lamp shade, potted-plant leafy or palm (tall areca, above 1.3 m), wall-art abstract or leaf
   wardrobe: gloss (glossy shutters above a wood base), flush (plain shutters from floor to ceiling), curve (shutters with \
 a curved ribbed corner and light line), sliding (two sliding doors with a ribbed band); dresser: niche (full height, \
 lit mirror, beside the wardrobe) or desk (wall-hung with a mirror cabinet)
   beds: cane (cane panels and hung bedside tables), panelled (upright cloth panels), upholstered; nightstand floating; \
-wall-light wave or line; pouf drum; ceiling-fan blades; rug also arc; shoe-rack louvre; storage-bench cushioned
-  second: colour of the shutters (wardrobe, dresser, shoe-rack), the headboard (panelled, upholstered) or the throw (cane)
+wall-light wave or line; pouf drum; ceiling-fan blades; rug also arc or worn (faded woven pattern); shoe-rack louvre; storage-bench cushioned
+  second: colour of the shutters or drawers (wardrobe, dresser, shoe-rack, tv-unit), the headboard (panelled, upholstered) or the throw (cane)
   materials: cloth or leather for seats; wood, stone or paint for tables and units; metal for lamps (its colour is the \
 metal's colour); rug for rugs; paint for plants and art (for a plant its pot's colour, for art its main colour)
 

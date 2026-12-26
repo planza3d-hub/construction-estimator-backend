@@ -22,16 +22,16 @@ macro_rules! words {
     };
 }
 
-words!(WallMaterial { Paint, TexturePaint, Wallpaper, Grasscloth, Walnut, Oak, Teak, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Brick, Stone, Linen, Tile });
-words!(FloorMaterial { MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Granite, Planks, Herringbone });
+words!(WallMaterial { Paint, TexturePaint, Wallpaper, StoneSheet, Grasscloth, Walnut, Oak, Teak, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Brick, Stone, Linen, Tile });
+words!(FloorMaterial { MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Granite, Vitrified, Planks, Herringbone });
 words!(FurnitureMaterial { Linen, Weave, Boucle, Velvet, Leather, Walnut, Oak, Teak, Paint, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Metal, Rug });
 words!(FeaturePlace { None, Tv, Sofa, Bed });
-words!(FeatureStyle { Plain, Panels, Fluted, Moulding, Mural });
+words!(FeatureStyle { Plain, Panels, Fluted, Moulding, Mural, Arch });
 words!(CeilingStyle { Plain, Cove, Tray, Round });
 words!(Tone { Warm, Neutral, Cool });
-words!(Fixture { None, Pendant, Chandelier });
+words!(Fixture { None, Pendant, Chandelier, Globes });
 words!(CurtainStyle { None, Sheer, Drapes, Layered, Blinds, Slats });
-words!(ItemStyle { Modern, Soft, Classic, Rectangle, Round, Floating, Standing, Open, Plain, Border, Shade, Leafy, Abstract, Wall, Gloss, Flush, Curve, Sliding, Niche, Desk, Lit, Cane, Panelled, Upholstered, Wave, Line, Drum, Arc, Leaf, Louvre, Cushioned, Blades });
+words!(ItemStyle { Modern, Soft, Classic, Rectangle, Round, Floating, Standing, Open, Plain, Border, Shade, Leafy, Abstract, Wall, Gloss, Flush, Curve, Sliding, Niche, Desk, Lit, Cane, Panelled, Upholstered, Wave, Line, Drum, Arc, Leaf, Louvre, Cushioned, Blades, Capsule, Palm, Worn });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Item {

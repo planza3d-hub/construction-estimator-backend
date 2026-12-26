@@ -29,7 +29,7 @@ Dev login (from the API seed): `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `backend/.e
 | Variable | Default | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8080/api/v1` | Base URL of the API, no trailing slash |
-| `NEXT_PUBLIC_APP_NAME` | `Construction Estimator` | Product name in the sidebar, login screen and page titles |
+| `NEXT_PUBLIC_APP_NAME` | `Planza3D` | Product name on the public page, in the sidebar, login screen and page titles |
 
 Both are inlined at build time (`NEXT_PUBLIC_*`), so rebuild after changing them.
 
@@ -89,7 +89,8 @@ src/
 | Route | Highlights |
 |---|---|
 | `/login` | POST `/auth/login`; honours `?next=`; redirects away if already signed in |
-| `/` | KPIs (projects, estimated this month, total value, weighted avg ₹/sqft), recent projects, "New estimate" CTA |
+| `/` | Public page, no sign-in |
+| `/dashboard` | KPIs (projects, estimated this month, total value, weighted avg ₹/sqft), recent projects, "New estimate" CTA |
 | `/projects` | Search, status chips with counts, city filter, sortable table or card grid; create dialog → wizard |
 | `/projects/[id]` | Overview: requirement facts, plans, latest estimate, server checks (POST `/intake/validate`, click → wizard step) |
 | `…/requirements` | 8-step wizard + review. Options from `/intake/options`; location resolve card with per-value override; recommended defaults per subtype; mm in UI ↔ m in API; zod validation; server issues mapped to fields via `issue.field`; 2.5 s debounced autosave, Save button, Ctrl+S, unsaved-changes guard |
@@ -154,6 +155,16 @@ An open floor also looks for changes made elsewhere (on returning to the tab and
 - `room-interior.tsx` and `components/plan3d/room-surfaces.ts` draw it. Scanned materials and models are in `public/library` (Poly Haven and ambientCG, CC0), fetched by `scripts/fetch-library.py`.
 - Looks and choices depend on the room: `groupOf` in `room-design.ts` gives living, bedroom or entry, and each look or item lists the groups it is for. `lib/design/auto-furnish.ts` places the furniture (`arrangeBedroom`, `arrangeEntry`).
 - `public/library/materials/marble_white/veined.jpg` was painted from the scanned marble; `fetch-library.py` does not make it, so keep it when refreshing the library.
+- `stone_sheet` is our own picture, made by `scripts/paint-stone-sheet.py`. Plants (`components/plan3d/greenery.ts`) are modelled leaf by leaf.
+- The niche behind the television (feature style `arch`) has its sizes in `NICHE` (`room-surfaces.ts`); the BOQ uses the same in `crates/takeoff/src/interiors.rs`.
+
+## Public page
+
+- The site opens on the public page, `/` (`app/page.tsx`, `components/welcome`); it needs no sign-in. The signed-in home is `/dashboard`, and `/welcome` forwards to `/`. The product name comes from `NEXT_PUBLIC_APP_NAME`. Its pictures are illustrative architecture photography, listed with their authors in `components/welcome/photos.ts`.
+- The pictures are WebP files in `public/welcome/4k`, 960 to 3840 px wide, from Unsplash (free licence). Browsers keep them for 30 days, so a changed picture needs a new folder or name.
+- The floor plan section is `plan.tsx`: walls are drawn from measurements, `plan-line.svg` is the furniture, `plan-*.webp` the furnished plan, and `plan/` (phones: `plan-s/`) the 72 pictures of the home standing up. All come from one Blender scene of an example home; a new plan needs all of them remade together.
+- The BOQ on the page is `sample-boq.json`, from one calculation with sample rates; replace it and `TOTAL` in `boq.tsx` together.
+- Motion is off when the visitor's system asks for reduced motion. Do not animate opacity on `.cube`: it flattens the 360° room.
 
 ## Test build next to the running app
 
