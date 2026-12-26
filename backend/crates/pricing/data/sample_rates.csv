@@ -144,6 +144,8 @@ int_coffee_table,nos,9000
 int_side_table,nos,4000
 int_tv_unit,nos,35000
 int_bookshelf,sqft,900
+int_wall_storage,sqft,1000
+int_custom_piece,sqft,1200
 int_pooja_unit,nos,25000
 int_shoe_rack,nos,8000
 int_ceiling_fan,nos,3000

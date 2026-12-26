@@ -290,6 +290,11 @@ fn measure(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], d: &RoomDes
         add("int_wall_veneer", (o.width * h - marble).max(0.0));
         add("int_cove_light", 2.0 * o.width);
     }
+    // light strips in the wall storage: one along every row
+    for o in plan.objects.iter().filter(|o| o.item == "wall-storage" && o.style.as_deref().is_some_and(|s| s.ends_with("-lit")) && point_in_polygon(Point::new(o.x, o.y), &room.polygon)) {
+        let rows = if o.style.as_deref() == Some("design:closed-lit") { 1.0 } else { (o.height.unwrap_or(0.75) / 0.36).round().max(1.0) };
+        add("int_cove_light", o.width * rows);
+    }
     let around: f64 = edges.iter().map(|e| e.len).sum();
     if d.ceiling.glow && d.ceiling.style != "plain" {
         add("int_cove_light", (around - 8.0 * 0.55).max(0.0));

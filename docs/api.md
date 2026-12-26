@@ -197,6 +197,15 @@ Work heads (ordered): `earthwork, foundation, rcc_frame, masonry, plaster, floor
 | POST | `/designs/revise` | multipart `wish`, `design`, `room`, `earlier?`, `image?`, `view?` | `DesignReply` with `changes`; only the parts asked for differ |
 | POST | `/designs/compare` | multipart `image`, `view`, `design` | `DesignReply` with `differences`, corrected to match the pictures |
 
+`room` is a description in words (type, size, doors, windows, what stands where), up to 8,000 characters. Besides materials and furniture, a design can hold:
+
+| Field | Meaning |
+|---|---|
+| `storage` | Wall storage: where (TV, sofa, bed, free wall), side, open or closed, material, colour, light |
+| `custom` | Pieces made to a wish, built from simple parts at real size or from a ready model. On a revision they are matched by name; pieces to take away are listed in the reply Claude gives as `removed` |
+| `moves` | Furniture moved, turned or resized |
+| `light.level` | Dim, normal or bright |
+
 ## Warnings added in December 2026
 
 `Issue.code` values the screens and the BOQ can show. None of them blocks a calculation.

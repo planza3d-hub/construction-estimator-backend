@@ -159,6 +159,8 @@ An open floor also looks for changes made elsewhere (on returning to the tab and
 - **Room concepts** (`/concepts`, `app/(app)/concepts`) lists the rooms of a home and opens the 3D walkthrough in one of them with the panel open (`/design/<project>?concept=<room>`). A concept starts from pictures, words or a look; every further request makes a new version, and older ones stay one click away.
 - With a Claude key, pictures and requests go to `POST /designs/read` and `/designs/revise`. Without one, `lib/design/wish-reader.ts` understands simple English requests about parts, colours and materials in the browser, free of charge. It must do nothing and say so rather than guess ("everything except …"). A new material or piece needs its words there too.
 - Kitchens: `lib/design/arrange-kitchen.ts` places the units on the real walls (sink at a window, hob on solid wall), `components/plan3d/kitchen3d.ts` draws them. Row heights there and in `crates/takeoff/src/interiors.rs` must agree.
+- Wall storage: `lib/design/arrange-storage.ts`. Pieces made to a wish and furniture that is moved, turned or resized: `lib/design/arrange-custom.ts`; `components/plan3d/built-ins.ts` draws both. If a piece fits only by standing closer than usual to a door, `applyDesign` reports it in `tight`; if it fits nowhere, in `left`. The panel shows both.
+- Every room can be designed except ducts, lifts and staircases. Bathrooms, dining rooms, balconies and the like belong to the group `other`; their usual pieces are given to Claude as models (`usualPieces` in `auto-furnish.ts`).
 - The niche behind the television (feature style `arch`) has its sizes in `NICHE` (`room-surfaces.ts`); the BOQ uses the same in `crates/takeoff/src/interiors.rs`.
 
 ## Public page

@@ -69,6 +69,12 @@ A follow-up request (`/designs/revise`) returns a whole design plus the list of
 parts that were changed. The service takes over only those parts (`merge` in
 `words.rs`), so a request for green cabinets cannot alter the floor.
 
+Anything the lists do not cover is a custom piece: Claude describes it as simple
+parts (box, cylinder, frame, slats and so on) with real sizes, and the web app
+finds it a place (`lib/design/arrange-custom.ts`). It is measured by its front
+face for the BOQ (`int_custom_piece`). Walls, doors and windows are never changed
+by a design; they belong to the 2D plan.
+
 **A new library item (furniture, site item)** needs no new code in the backend:
 one line in `crates/takeoff/data/library_items.csv`, and its code and rate in
 `crates/pricing/data/catalog.csv` and `sample_rates.csv`. A test fails if one

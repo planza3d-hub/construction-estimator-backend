@@ -42,10 +42,19 @@ words!(Handle { None, Bar, Knob, Edge });
 words!(WallUnits { Cabinets, Glass, Shelves, Mixed, None });
 words!(Hood { Chimney, Box, Hidden });
 words!(Appliance { Steel, Black, White });
+words!(StoragePlace { Tv, Sofa, Bed, Wall });
+words!(StorageSide { Left, Right, Both, Above });
+words!(StorageStyle { Open, Cubes, Mixed, Closed, Boards });
+words!(StorageSize { Small, Medium, Large });
+words!(StorageMaterial { Walnut, Oak, Teak, Paint, MarbleWhite, MarbleBeige, MarbleBlack, Travertine });
+words!(Level { Dim, Normal, Bright });
+words!(Mount { Floor, Wall, Ceiling, On });
+words!(Shape { Box, Soft, Cylinder, Cone, Sphere, Ring, Frame, Slats, Grid });
+words!(PartMaterial { Linen, Weave, Boucle, Velvet, Leather, Walnut, Oak, Teak, Paint, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Metal, Rug, Brick, Stone, Gloss, Glass, Mirror, Light });
 /// The parts of a design that can be changed on their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Part { Wall, Feature, Floor, Ceiling, Light, Curtain, Accent, Furniture, KitchenLayout, Island, TallUnit, ShutterStyle, Handles, Metal, WallUnits, BaseColour, WallUnitColour, LoftColour, TallUnitColour, Worktop, Splash, ShelfLight, Hood, Appliances }
+pub enum Part { Wall, Feature, Floor, Ceiling, Light, Curtain, Accent, Furniture, Storage, Custom, Moves, KitchenLayout, Island, TallUnit, ShutterStyle, Handles, Metal, WallUnits, BaseColour, WallUnitColour, LoftColour, TallUnitColour, Worktop, Splash, ShelfLight, Hood, Appliances }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Item {
@@ -141,6 +150,86 @@ pub struct Furniture {
     pub second: Option<String>,
 }
 
+/// Storage fixed to the wall.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Storage {
+    /// What it hangs beside or above; wall = any free wall.
+    pub place: StoragePlace,
+    /// As seen when facing that wall.
+    pub side: StorageSide,
+    pub style: StorageStyle,
+    pub size: StorageSize,
+    pub material: StorageMaterial,
+    pub color: String,
+    /// Colour of the doors, or of the back of open boxes, when it differs.
+    pub second: Option<String>,
+    /// Hidden light strips.
+    pub glow: bool,
+}
+
+/// One simple shape of a piece made to order.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct MadePart {
+    pub shape: Shape,
+    /// Middle of the part, metres to the right of the piece's middle.
+    pub x: f64,
+    /// Underside of the part, metres above the piece's base.
+    pub y: f64,
+    /// Middle of the part, metres in front of the piece's middle.
+    pub z: f64,
+    /// Width, height and depth in metres, before turning.
+    pub w: f64,
+    pub h: f64,
+    pub d: f64,
+    /// Degrees about the part's middle: tilt = top comes forwards, turn = around the upright, lean = top goes left.
+    pub tilt: f64,
+    pub turn: f64,
+    pub lean: f64,
+    pub material: PartMaterial,
+    pub color: String,
+}
+
+/// Anything the other fields do not have.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Made {
+    /// What it is, in 1 to 4 words; different for every piece.
+    pub name: String,
+    /// The item it belongs to, by its id such as tv-unit, or "room" for a place measured on the room sketch.
+    pub near: String,
+    pub x: f64,
+    pub y: f64,
+    pub turn: f64,
+    pub mount: Mount,
+    /// Height of its base above the floor in metres.
+    pub elevation: f64,
+    /// Size of a ready model in metres, 0 for its usual size. For a piece made of parts the parts count.
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    /// Id of a ready model, or empty when it is made of parts.
+    pub model: String,
+    pub material: PartMaterial,
+    pub color: String,
+    pub parts: Vec<MadePart>,
+}
+
+/// A piece at another place or size than the software chose.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Move {
+    /// Item id as in the room sketch.
+    pub item: String,
+    /// Its number in the room sketch.
+    pub which: u32,
+    /// Where its middle shall be, on the room sketch.
+    pub x: f64,
+    pub y: f64,
+    pub turn: f64,
+    /// New size in metres; 0 keeps the present one.
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Shutters {
     pub material: ShutterMaterial,
@@ -207,11 +296,19 @@ pub struct Reading {
     pub ceiling_spots: bool,
     pub light_tone: Tone,
     pub light_fixture: Fixture,
+    /// Brightness of the lamps.
+    pub light_level: Level,
     pub curtain_style: CurtainStyle,
     pub curtain_color: String,
     /// Colour of the loose cushions.
     pub accent_color: String,
     pub furniture: Vec<Furniture>,
+    /// Boxes, cabinets and shelves fixed to the wall, at most 6; one entry for each side. Empty in a kitchen.
+    pub storage: Vec<Storage>,
+    /// Anything else that is wanted, made to order. Usually empty.
+    pub custom: Vec<Made>,
+    /// Pieces that shall stand elsewhere or have another size. Empty unless the customer asked.
+    pub moves: Vec<Move>,
     /// Only for a kitchen, null for every other room.
     pub kitchen: Option<Kitchen>,
     /// Things in the picture that these words cannot describe, each in a few plain words. At most 5.
@@ -224,6 +321,32 @@ pub struct Reading {
 fn colour(s: &str) -> String {
     let h = s.trim().trim_start_matches('#').to_ascii_lowercase();
     if h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()) { format!("#{h}") } else { "#d8d2c8".into() }
+}
+
+impl Made {
+    fn into_piece(self) -> g::CustomPiece {
+        g::CustomPiece {
+            name: self.name.chars().take(60).collect(),
+            near: self.near,
+            x: self.x,
+            y: self.y,
+            turn: self.turn,
+            mount: self.mount.word(),
+            elevation: self.elevation,
+            width: self.width,
+            depth: self.depth,
+            height: self.height,
+            model: self.model,
+            material: self.material.word(),
+            color: colour(&self.color),
+            parts: self
+                .parts
+                .into_iter()
+                .take(80)
+                .map(|p| g::CustomPart { shape: p.shape.word(), x: p.x, y: p.y, z: p.z, w: p.w, h: p.h, d: p.d, tilt: p.tilt, turn: p.turn, lean: p.lean, material: p.material.word(), color: colour(&p.color) })
+                .collect(),
+        }
+    }
 }
 
 impl Reading {
@@ -243,7 +366,7 @@ impl Reading {
             },
             floor: Some(g::DesignFinish { material: self.floor.material.word(), color: colour(&self.floor.color) }),
             ceiling: g::DesignCeiling { style: self.ceiling_style.word(), color: colour(&self.ceiling_color), glow: self.ceiling_glow, spots: self.ceiling_spots },
-            light: g::DesignLight { tone: self.light_tone.word(), fixture: self.light_fixture.word() },
+            light: g::DesignLight { tone: self.light_tone.word(), fixture: self.light_fixture.word(), level: self.light_level.word() },
             curtain: g::DesignCurtain { style: self.curtain_style.word(), color: colour(&self.curtain_color) },
             accent: colour(&self.accent_color),
             furniture: self
@@ -251,6 +374,19 @@ impl Reading {
                 .into_iter()
                 .take(20)
                 .map(|f| g::DesignItem { item: f.item.word(), count: f.count.clamp(1, 4), style: f.style.word(), material: f.material.word(), color: colour(&f.color), second: f.second.as_deref().map(colour) })
+                .collect(),
+            storage: self
+                .storage
+                .into_iter()
+                .take(6)
+                .map(|s| g::StorageDesign { place: s.place.word(), side: s.side.word(), style: s.style.word(), size: s.size.word(), material: s.material.word(), color: colour(&s.color), second: s.second.as_deref().map(colour), glow: s.glow })
+                .collect(),
+            custom: self.custom.into_iter().take(12).map(Made::into_piece).collect(),
+            moves: self
+                .moves
+                .into_iter()
+                .take(20)
+                .map(|m| g::DesignMove { item: m.item, which: m.which.max(1), x: m.x, y: m.y, turn: m.turn, width: m.width, depth: m.depth, height: m.height })
                 .collect(),
             kitchen: self.kitchen.map(|k| {
                 let f = |m: String, c: &str| g::DesignFinish { material: m, color: colour(c) };
@@ -287,13 +423,16 @@ pub struct Revision {
     pub not_possible: Vec<String>,
     /// Every part you changed and no other. Parts not named here stay as they are, whatever `design` says.
     pub changed: Vec<Part>,
-    /// The whole design after the change.
+    /// Names of `custom` pieces that shall go.
+    pub removed: Vec<String>,
+    /// The whole design after the change; `custom` holds only new and changed pieces.
     pub design: Reading,
 }
 
 /// Takes over only the parts that were changed, so nothing else can drift.
-pub fn merge(old: &g::RoomDesign, new: g::RoomDesign, changed: &[Part]) -> g::RoomDesign {
+pub fn merge(old: &g::RoomDesign, new: g::RoomDesign, changed: &[Part], removed: &[String]) -> g::RoomDesign {
     let mut d = old.clone();
+    d.custom.retain(|c| !removed.iter().any(|r| r.eq_ignore_ascii_case(&c.name)));
     if changed.is_empty() {
         return d;
     }
@@ -308,6 +447,17 @@ pub fn merge(old: &g::RoomDesign, new: g::RoomDesign, changed: &[Part]) -> g::Ro
             Part::Light => d.light = new.light.clone(),
             Part::Curtain => d.curtain = new.curtain.clone(),
             Part::Accent => d.accent = new.accent.clone(),
+            // pieces are known by their name; the others stay as they are
+            Part::Custom => {
+                for c in &new.custom {
+                    match d.custom.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&c.name)) {
+                        Some(x) => *x = c.clone(),
+                        None => d.custom.push(c.clone()),
+                    }
+                }
+            }
+            Part::Moves => d.moves = new.moves.clone(),
+            Part::Storage => d.storage = new.storage.clone(),
             Part::Furniture => d.furniture = new.furniture.clone(),
             _ => {
                 let (Some(k), Some(n)) = (d.kitchen.as_mut(), nk.as_ref()) else { continue };

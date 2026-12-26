@@ -258,7 +258,7 @@ fn storeys_are_summed_into_one_line() {
 }
 
 fn placed(id: &str, item: &str, w: f64, d: f64, h: f64) -> PlacedObject {
-    PlacedObject { id: id.into(), item: item.into(), x: 1.0, y: 1.0, rotation: 0.0, width: w, depth: d, height: Some(h), elevation: None, label: None, color: None, material: None, style: None, second: None, mirrored: false }
+    PlacedObject { id: id.into(), item: item.into(), x: 1.0, y: 1.0, rotation: 0.0, width: w, depth: d, height: Some(h), elevation: None, label: None, color: None, material: None, style: None, second: None, mirrored: false, parts: vec![] }
 }
 
 #[test]
@@ -313,7 +313,7 @@ fn a_room_design_is_measured() {
         feature: FeatureWall { place: "tv".into(), style: "fluted".into(), material: "walnut".into(), color: "#808080".into(), centre: Some(finish("marble_white")), glow: true },
         floor: Some(finish("marble_beige")),
         ceiling: DesignCeiling { style: "cove".into(), color: "#ffffff".into(), glow: true, spots: true },
-        light: DesignLight { tone: "warm".into(), fixture: "chandelier".into() },
+        light: DesignLight { tone: "warm".into(), fixture: "chandelier".into(), level: String::new() },
         curtain: DesignCurtain { style: "layered".into(), color: "#ffffff".into() },
         ..Default::default()
     }];

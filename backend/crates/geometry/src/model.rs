@@ -73,6 +73,9 @@ pub struct PlacedObject {
     pub second: Option<String>,
     #[serde(default)]
     pub mirrored: bool,
+    /// Shapes of a piece made to order for a room design.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<crate::design::CustomPart>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

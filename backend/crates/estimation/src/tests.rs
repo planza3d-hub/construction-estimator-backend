@@ -273,7 +273,7 @@ fn every_library_item_is_priced_without_extra_labour() {
     for (n, line) in include_str!("../../takeoff/data/library_items.csv").lines().skip(1).enumerate() {
         let c: Vec<&str> = line.split(',').collect();
         if c[2] != "skip" {
-            p.objects.push(PlacedObject { id: n.to_string(), item: c[0].into(), x: 0.0, y: 0.0, rotation: 0.0, width: 2.0, depth: 1.0, height: Some(1.0), elevation: None, label: None, color: None, material: None, style: None, second: None, mirrored: false });
+            p.objects.push(PlacedObject { id: n.to_string(), item: c[0].into(), x: 0.0, y: 0.0, rotation: 0.0, width: 2.0, depth: 1.0, height: Some(1.0), elevation: None, label: None, color: None, material: None, style: None, second: None, mirrored: false, parts: vec![] });
         }
     }
     let mut i = sample_intake();

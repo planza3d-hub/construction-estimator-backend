@@ -25,6 +25,8 @@ enum Basis {
     Front,
     /// Plan area: width × depth.
     Plan,
+    /// The largest side.
+    Face,
     /// Running length: the longer side.
     Run,
     /// Running length of an L: both legs less the shared corner.
@@ -58,6 +60,7 @@ fn entries() -> &'static HashMap<String, Entry> {
                     "nos" => Basis::Nos,
                     "front" => Basis::Front,
                     "plan" => Basis::Plan,
+                    "face" => Basis::Face,
                     "run" => Basis::Run,
                     "run_l" => Basis::RunL,
                     "skip" => Basis::Skip,
@@ -76,6 +79,11 @@ fn measure(o: &PlacedObject, basis: Basis) -> (f64, Unit, &'static str) {
         Basis::Nos => (1.0, Unit::Nos, "count of items placed on the plan"),
         Basis::Front => (w * o.height.unwrap_or(DEFAULT_HEIGHT), Unit::M2, "Σ width × height (front area)"),
         Basis::Plan => (w * d, Unit::M2, "Σ width × depth (plan area)"),
+        // a cot is judged by its front, a canopy or a deck by its surface
+        Basis::Face => {
+            let h = o.height.unwrap_or(DEFAULT_HEIGHT);
+            ((w * h).max(w * d).max(d * h), Unit::M2, "Σ largest of front, side and top area")
+        }
         Basis::Run => (w.max(d), Unit::M, "Σ length"),
         Basis::RunL => ((w + d - COUNTER_DEPTH).max(w.max(d)), Unit::M, "Σ length of both legs less the shared corner"),
         Basis::Skip => (0.0, Unit::Nos, ""),

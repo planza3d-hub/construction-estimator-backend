@@ -1,6 +1,7 @@
 //! Design service – turns reference pictures of an interior into a room design
 //! by asking Claude. Stores nothing. Without an API key it still runs and says
 //! so; nothing is sent anywhere.
+#![cfg_attr(test, recursion_limit = "256")]
 
 mod claude;
 mod words;
@@ -85,8 +86,8 @@ impl Form {
                     let p = Picture::new(bytes).ok_or_else(|| ApiError::validation("Use JPG, PNG or WebP pictures"))?;
                     if name == "image" { f.images.push(p) } else { f.views.push(p) }
                 }
-                "room" => f.room = part.text().await?.chars().take(1000).collect(),
-                "design" => f.design = part.text().await?.chars().take(20_000).collect(),
+                "room" => f.room = part.text().await?.chars().take(8000).collect(),
+                "design" => f.design = part.text().await?.chars().take(120_000).collect(),
                 "wish" => f.wish = part.text().await?.trim().chars().take(MAX_WISH).collect(),
                 "earlier" => f.earlier = part.text().await?.trim().chars().take(2 * MAX_WISH).collect(),
                 _ => {}
@@ -154,7 +155,7 @@ async fn revise(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<J
     let a = claude::revise(claude, f.images, f.views, &f.room, &serde_json::to_string(&old).map_err(ApiError::internal)?, &f.earlier, &f.wish).await?;
     let mut r = a.value;
     let ideas = std::mem::take(&mut r.design.ideas);
-    let design = words::merge(&old, r.design.into_design(), &r.changed);
+    let design = words::merge(&old, r.design.into_design(), &r.changed, &r.removed);
     // it may only say it changed something when it did
     let changes = if design == old { Vec::new() } else { r.changes };
     Ok(Json(Reply { design, not_covered: r.not_possible, differences: Vec::new(), changes, ideas, cost_usd: a.cost }))
@@ -188,8 +189,11 @@ mod tests {
             "is_interior": true, "summary": "Warm modern room.", "wall_material": "paint", "wall_color": "#EFE7DA",
             "feature": { "place": "tv", "style": "fluted", "material": "walnut", "color": "7a5236", "centre": { "material": "marble_white", "color": "#eeeeee" }, "glow": true },
             "floor": { "material": "marble_beige", "color": "#e6dccd" }, "ceiling_style": "cove", "ceiling_color": "white", "ceiling_glow": true, "ceiling_spots": true,
-            "light_tone": "warm", "light_fixture": "none", "curtain_style": "layered", "curtain_color": "#cdbda6", "accent_color": "#a5673f",
-            "furniture": [{ "item": "sofa-3", "count": 1, "style": "modern", "material": "linen", "color": "#e4dccf", "second": null }], "kitchen": null, "not_covered": ["a fireplace"], "ideas": ["Make the sofa green"]
+            "light_tone": "warm", "light_level": "normal", "light_fixture": "none", "curtain_style": "layered", "curtain_color": "#cdbda6", "accent_color": "#a5673f",
+            "furniture": [{ "item": "sofa-3", "count": 1, "style": "modern", "material": "linen", "color": "#e4dccf", "second": null }], "storage": [{ "place": "tv", "side": "left", "style": "open", "size": "small", "material": "walnut", "color": "#7a5236", "second": null, "glow": true }],
+            "custom": [{ "name": "Wall clock", "near": "sofa-3", "x": 0.2, "y": 0, "turn": 0, "mount": "wall", "elevation": 1.7, "width": 0, "depth": 0, "height": 0, "model": "", "material": "metal", "color": "#2b2a29",
+                "parts": [{ "shape": "ring", "x": 0, "y": 0, "z": 0, "w": 0.4, "h": 0.4, "d": 0.03, "tilt": 0, "turn": 0, "lean": 0, "material": "metal", "color": "#2B2A29" }] }],
+            "moves": [{ "item": "sofa-3", "which": 1, "x": 2.0, "y": 0.5, "turn": 180, "width": 2.4, "depth": 0, "height": 0 }], "kitchen": null, "not_covered": ["a fireplace"], "ideas": ["Make the sofa green"]
         })
     }
 
@@ -203,6 +207,10 @@ mod tests {
             "counter": { "material": "marble_white", "color": "#ece9e4" }, "splash": { "material": "marble_white", "color": "#ece9e4" }, "glow": true, "hood": "hidden", "appliance": "black"
         });
         r
+    }
+
+    fn reading_design() -> RoomDesign {
+        serde_json::from_value::<Reading>(reading()).unwrap().into_design()
     }
 
     fn picture() -> Picture {
@@ -225,6 +233,8 @@ mod tests {
         assert_eq!(d.feature.color, "#7a5236");
         assert_eq!(d.ceiling.color, "#d8d2c8", "not a colour code");
         assert_eq!(d.furniture[0].item, "sofa-3");
+        assert_eq!((d.storage[0].place.as_str(), d.storage[0].side.as_str()), ("tv", "left"));
+        assert_eq!((d.custom[0].parts[0].shape.as_str(), d.custom[0].parts[0].color.as_str(), d.moves[0].width), ("ring", "#2b2a29", 2.4));
     }
 
     #[tokio::test]
@@ -255,12 +265,15 @@ mod tests {
         new["kitchen"]["lower_finish"] = json!({ "material": "matte", "color": "#8a9a7b" });
         new["kitchen"]["counter"]["material"] = json!("granite");
         let api = MockHttpClient::new();
-        api.push_message(BetaMessage::mock(json!({ "changes": ["Base cabinets are sage green.", "Open shelves instead of glass."], "not_possible": [], "changed": ["base_colour", "wall_units"], "design": new }).to_string()));
+        api.push_message(BetaMessage::mock(json!({ "changes": ["Base cabinets are sage green.", "Open shelves instead of glass."], "not_possible": [], "changed": ["base_colour", "wall_units"], "removed": [], "design": new }).to_string()));
         let a = claude::revise(&api.client(), vec![], vec![picture()], "Kitchen", &serde_json::to_string(&old).unwrap(), "make it warmer", "green cabinets and open shelfs").await.unwrap_or_else(|e| panic!("{}", e.message));
         let sent = api.last_request().json();
         assert_eq!(sent["output_config"]["effort"], "medium");
         assert!(sent.to_string().contains("green cabinets and open shelfs") && sent.to_string().contains("make it warmer"));
-        let d = merge(&old, a.value.design.into_design(), &a.value.changed);
+        let d = merge(&old, a.value.design.into_design(), &a.value.changed, &["wall CLOCK".to_string()]);
+        assert!(d.custom.is_empty(), "a removed piece is gone");
+        let kept = merge(&d, reading_design(), &[Part::Custom], &[]);
+        assert_eq!(merge(&kept, reading_design(), &[Part::Custom], &[]).custom.len(), 1, "the same name is the same piece");
         let (k, was) = (d.kitchen.unwrap(), old.kitchen.unwrap());
         assert_eq!((k.lower_finish.color.as_str(), k.upper.as_str()), ("#8a9a7b", "shelves"));
         assert_eq!(k.counter, was.counter, "the worktop was not mentioned");
@@ -312,6 +325,26 @@ mod tests {
             for w in mine {
                 assert!(line.contains(&format!("{w}: \"")), "{name} {w} is unknown to the web app");
             }
+        }
+        let from = &ts[ts.find("export const STORAGE_OPTIONS").expect("STORAGE_OPTIONS missing")..];
+        let options = &from[..from.find("} as const").unwrap()];
+        for (name, mine) in [
+            ("place", StoragePlace::ALL.iter().map(|w| w.word()).collect::<Vec<_>>()),
+            ("side", StorageSide::ALL.iter().map(|w| w.word()).collect()),
+            ("style", StorageStyle::ALL.iter().map(|w| w.word()).collect()),
+            ("size", StorageSize::ALL.iter().map(|w| w.word()).collect()),
+        ] {
+            let line = options.lines().find(|l| l.trim_start().starts_with(&format!("{name}: {{"))).unwrap_or_else(|| panic!("{name} missing"));
+            assert_eq!(line.matches("\", ").count() + 1, mine.len(), "{name}");
+            assert!(mine.iter().all(|w| line.contains(&format!("{w}: \""))), "{name}");
+        }
+        let hard = ts.lines().find(|l| l.starts_with("const HARD = ")).expect("HARD missing");
+        let hard: Vec<&str> = hard.split('"').skip(1).step_by(2).collect();
+        assert_eq!(hard, StorageMaterial::ALL.iter().map(|w| w.word()).collect::<Vec<_>>(), "storage materials");
+        let made = include_str!("../../../../frontend/src/lib/design/arrange-custom.ts");
+        for (name, mine) in [("PART_SHAPES", Shape::ALL.iter().map(|w| w.word()).collect::<Vec<_>>()), ("PART_MATERIALS", PartMaterial::ALL.iter().map(|w| w.word()).collect())] {
+            let line = made.lines().find(|l| l.starts_with(&format!("export const {name} = "))).unwrap_or_else(|| panic!("{name} missing"));
+            assert_eq!(line.split('"').skip(1).step_by(2).collect::<Vec<_>>(), mine, "{name}");
         }
         same("DESIGN_ITEMS", Item::ALL.iter().map(|w| w.word()).collect());
         let types = include_str!("../../../../frontend/src/lib/types.ts");

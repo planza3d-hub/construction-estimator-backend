@@ -17,6 +17,8 @@ floor-lamp,int_floor_lamp,nos,interiors,Floor lamp
 wall-art,int_wall_art,nos,interiors,Framed wall art
 tv-unit,int_tv_unit,nos,interiors,TV unit (excluding television)
 bookshelf,int_bookshelf,front,interiors,Bookshelf (front area)
+wall-storage,int_wall_storage,front,interiors,Wall storage – boxes / cabinets / shelves (front area)
+custom-piece,int_custom_piece,face,interiors,Furniture made to order (largest face)
 wall-light,int_wall_light,nos,interiors,Wall light
 pouf,int_pouf,nos,interiors,Pouf / ottoman
 storage-bench,int_storage_bench,nos,interiors,Storage bench with cushion

@@ -124,6 +124,8 @@ int_coffee_table,Coffee table,interiors,nos,9403,18
 int_side_table,Side table,interiors,nos,9403,18
 int_tv_unit,TV unit (excluding television),interiors,nos,9403,18
 int_bookshelf,Bookshelf (front area),interiors,sqft,9403,18
+int_wall_storage,Wall storage – boxes / cabinets / shelves (front area),interiors,sqft,9403,18
+int_custom_piece,Furniture made to order (largest face),interiors,sqft,9403,18
 int_pooja_unit,Pooja mandir unit,interiors,nos,9403,18
 int_shoe_rack,Shoe rack,interiors,nos,9403,18
 int_ceiling_fan,Ceiling fan,interiors,nos,8414,18

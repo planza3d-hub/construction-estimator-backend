@@ -46,6 +46,9 @@ pub struct DesignLight {
     pub tone: String,
     /// none, pendant, chandelier, globes
     pub fixture: String,
+    /// dim, normal, bright; empty = normal
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub level: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -71,6 +74,82 @@ pub struct DesignItem {
 
 fn one() -> u32 {
     1
+}
+
+/// One simple shape of a piece made to order, in metres and degrees.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CustomPart {
+    pub shape: String,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub w: f64,
+    pub h: f64,
+    pub d: f64,
+    pub tilt: f64,
+    pub turn: f64,
+    pub lean: f64,
+    pub material: String,
+    pub color: String,
+}
+
+/// Anything the furniture list does not have: a ready model or a piece built
+/// from simple shapes.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CustomPiece {
+    pub name: String,
+    /// Item it belongs to, or room.
+    pub near: String,
+    pub x: f64,
+    pub y: f64,
+    pub turn: f64,
+    /// floor, wall, ceiling, on
+    pub mount: String,
+    pub elevation: f64,
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub model: String,
+    pub material: String,
+    pub color: String,
+    pub parts: Vec<CustomPart>,
+}
+
+/// A piece at another place or size than the software chose; 0 keeps a size.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DesignMove {
+    pub item: String,
+    pub which: u32,
+    pub x: f64,
+    pub y: f64,
+    pub turn: f64,
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+}
+
+/// Storage fixed to the wall beside or above a piece of furniture. The boxes
+/// themselves stand on the plan (`wall-storage`); this says what was wanted.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct StorageDesign {
+    /// tv, sofa, bed, wall
+    pub place: String,
+    /// left, right, both, above
+    pub side: String,
+    /// open, cubes, mixed, closed, boards
+    pub style: String,
+    /// small, medium, large
+    pub size: String,
+    pub material: String,
+    pub color: String,
+    /// Doors, or the back of open boxes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second: Option<String>,
+    #[serde(default)]
+    pub glow: bool,
 }
 
 /// A fitted kitchen. Its units stand on the plan like other furniture; this
@@ -140,6 +219,12 @@ pub struct RoomDesign {
     pub accent: String,
     #[serde(default)]
     pub furniture: Vec<DesignItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub storage: Vec<StorageDesign>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom: Vec<CustomPiece>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moves: Vec<DesignMove>,
     /// Cabinets, worktop and appliances; only for kitchens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kitchen: Option<KitchenDesign>,
