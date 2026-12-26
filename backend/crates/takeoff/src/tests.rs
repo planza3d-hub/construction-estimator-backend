@@ -342,3 +342,48 @@ fn a_room_design_is_measured() {
     i.services.interiors = false;
     assert!(!run(&i, &[p]).items.iter().any(|x| x.id.starts_with("design-")));
 }
+
+#[test]
+fn a_designed_kitchen_replaces_the_standard_platform() {
+    let mut p = box_plan();
+    p.rooms[0].kind = RoomKind::Kitchen;
+    p.openings.clear();
+    let room = p.rooms[0].clone();
+    let i = intake();
+    assert!(run(&i, &[p.clone()]).items.iter().any(|x| x.id.starts_with("misc-kitchen-platform")));
+
+    let (cx, y1) = (room.polygon.iter().map(|q| q.x).sum::<f64>() / room.polygon.len() as f64, room.polygon.iter().map(|q| q.y).fold(f64::MIN, f64::max));
+    let mut unit = |id: &str, item: &str, w: f64, d: f64, h: f64, z: f64| {
+        let mut o = placed(id, item, w, d, h);
+        (o.x, o.y, o.elevation) = (cx, y1 - d / 2.0 - 0.02, Some(z));
+        p.objects.push(o);
+    };
+    unit("c", "counter", 2.4, 0.6, 0.86, 0.0);
+    unit("w", "wall-cabinet", 2.0, 0.34, 0.72, 1.46);
+    unit("f", "wall-cabinet", 0.7, 0.6, 0.4, 1.84);
+    unit("h", "chimney", 0.9, 0.48, 1.0, 1.58);
+    let finish = |m: &str| DesignFinish { material: m.into(), color: "#808080".into() };
+    p.designs = vec![RoomDesign {
+        room_id: room.id.clone(),
+        wall: finish("paint"),
+        kitchen: Some(KitchenDesign { lower_finish: finish("walnut"), upper_finish: finish("gloss"), loft_finish: Some(finish("walnut")), tall_finish: finish("matte"), counter: finish("quartz"), splash: finish("tile"), glow: true, hood: "chimney".into(), ..Default::default() }),
+        ..Default::default()
+    }];
+    let t = run(&i, &[p.clone()]);
+    let q = |id: &str| item(&t, id).quantity;
+    assert!(!t.items.iter().any(|x| x.id.starts_with("misc-kitchen-platform") || x.id.starts_with("floor-dado-kitchen")), "counted once");
+    assert!((q("lib-int_kitchen_base-") - 2.4).abs() < 1e-6);
+    assert!((q("lib-int_kitchen_wall-") - (2.0 * 0.72 + 0.7 * 0.4)).abs() < 1e-2);
+    assert!((q("lib-int_chimney-") - 1.0).abs() < 1e-9);
+    assert!((q("design-int_top_quartz-") - 2.4 * 0.6).abs() < 1e-2);
+    assert!((q("design-int_wall_tile-") - 2.4 * 0.6).abs() < 1e-2, "0.6 m from worktop to wall units");
+    assert!((q("design-int_shutter_veneer-") - (2.4 * 0.76 + 0.7 * 0.4)).abs() < 1e-2, "base units and the loft row above the fridge");
+    assert!((q("design-int_shutter_acrylic-") - 2.0 * 0.72).abs() < 1e-2, "wall cabinets below the loft");
+    assert!((q("design-int_cove_light-") - 2.0).abs() < 1e-2);
+
+    // another worktop is another line, the rest stays
+    p.designs[0].kitchen.as_mut().unwrap().counter = finish("marble_black");
+    let t = run(&i, &[p]);
+    assert!((item(&t, "design-int_top_marble-").quantity - 1.44).abs() < 1e-2);
+    assert!(!t.items.iter().any(|x| x.id.starts_with("design-int_top_quartz-")));
+}

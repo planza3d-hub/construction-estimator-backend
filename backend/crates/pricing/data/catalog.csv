@@ -196,3 +196,14 @@ site_ev_charger,EV charger,external_works,nos,8504,5
 int_wall_sheet,Stone-look glossy wall sheet,interiors,sqft,4823,18
 int_wall_boxing,Gypsum boxing around wall niche,interiors,sqft,6809,18
 int_globe_light,Hanging light – cluster of 3 glass globes,interiors,nos,9405,18
+int_kitchen_wall,Modular kitchen wall cabinets (front area),interiors,sqft,9403,18
+int_kitchen_shelf,Open kitchen shelves – two rows,interiors,m,9403,18
+int_kitchen_tall,Tall kitchen unit with built-in oven and microwave,interiors,nos,9403,18
+int_chimney,Kitchen chimney with duct,interiors,nos,8414,18
+int_bar_stool,Bar stool,interiors,nos,9401,18
+int_top_granite,Granite kitchen worktop,interiors,sqft,6802,18
+int_top_quartz,Quartz kitchen worktop,interiors,sqft,6810,18
+int_top_marble,Marble kitchen worktop,interiors,sqft,6802,18
+int_top_wood,Solid wood kitchen worktop,interiors,sqft,4418,18
+int_shutter_acrylic,Glossy acrylic shutters (extra over laminate),interiors,sqft,3920,18
+int_shutter_veneer,Wood veneer shutters (extra over laminate),interiors,sqft,4408,18

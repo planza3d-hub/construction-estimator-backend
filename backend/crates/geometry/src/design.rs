@@ -73,6 +73,52 @@ fn one() -> u32 {
     1
 }
 
+/// A fitted kitchen. Its units stand on the plan like other furniture; this
+/// says how they look.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct KitchenDesign {
+    /// auto, straight, l, parallel, u
+    #[serde(default)]
+    pub layout: String,
+    #[serde(default)]
+    pub island: bool,
+    /// Full-height unit with oven and microwave.
+    #[serde(default)]
+    pub tall: bool,
+    /// flat, shaker, fluted
+    #[serde(default)]
+    pub front: String,
+    /// none, bar, knob, edge
+    #[serde(default)]
+    pub handle: String,
+    /// Colour of handles, tap and lamp metal.
+    #[serde(default)]
+    pub metal: String,
+    /// cabinets, glass, shelves, mixed, none
+    #[serde(default)]
+    pub upper: String,
+    #[serde(default)]
+    pub to_ceiling: bool,
+    pub lower_finish: DesignFinish,
+    pub upper_finish: DesignFinish,
+    /// The top row up to the ceiling, when it differs from the wall cabinets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loft_finish: Option<DesignFinish>,
+    pub tall_finish: DesignFinish,
+    pub counter: DesignFinish,
+    /// The wall between worktop and wall cabinets.
+    pub splash: DesignFinish,
+    /// Light strips under the wall cabinets and shelves.
+    #[serde(default)]
+    pub glow: bool,
+    /// chimney, box, hidden
+    #[serde(default)]
+    pub hood: String,
+    /// steel, black, white
+    #[serde(default)]
+    pub appliance: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RoomDesign {
     pub room_id: String,
@@ -94,4 +140,7 @@ pub struct RoomDesign {
     pub accent: String,
     #[serde(default)]
     pub furniture: Vec<DesignItem>,
+    /// Cabinets, worktop and appliances; only for kitchens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kitchen: Option<KitchenDesign>,
 }

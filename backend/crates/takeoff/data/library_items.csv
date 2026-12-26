@@ -30,6 +30,11 @@ counter,int_kitchen_base,run,interiors,Modular kitchen base cabinets
 counter-l,int_kitchen_base,run_l,interiors,Modular kitchen base cabinets
 island,int_kitchen_base,run,interiors,Modular kitchen base cabinets
 hob,int_hob,nos,interiors,Gas hob (4 burner)
+wall-cabinet,int_kitchen_wall,front,interiors,Modular kitchen wall cabinets (front area)
+wall-shelf,int_kitchen_shelf,run,interiors,Open kitchen shelves – two rows
+tall-unit,int_kitchen_tall,nos,interiors,Tall kitchen unit with built-in oven and microwave
+chimney,int_chimney,nos,interiors,Kitchen chimney with duct
+bar-stool,int_bar_stool,nos,interiors,Bar stool
 water-purifier,int_water_purifier,nos,interiors,Water purifier (RO)
 geyser,int_geyser,nos,interiors,Water heater (geyser)
 bathtub,int_bathtub,nos,interiors,Bathtub with fittings

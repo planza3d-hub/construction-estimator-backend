@@ -33,6 +33,20 @@ words!(Fixture { None, Pendant, Chandelier, Globes });
 words!(CurtainStyle { None, Sheer, Drapes, Layered, Blinds, Slats });
 words!(ItemStyle { Modern, Soft, Classic, Rectangle, Round, Floating, Standing, Open, Plain, Border, Shade, Leafy, Abstract, Wall, Gloss, Flush, Curve, Sliding, Niche, Desk, Lit, Cane, Panelled, Upholstered, Wave, Line, Drum, Arc, Leaf, Louvre, Cushioned, Blades, Capsule, Palm, Worn });
 
+words!(ShutterMaterial { Matte, Gloss, Walnut, Oak, Teak });
+words!(CounterMaterial { Quartz, Granite, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Oak });
+words!(SplashMaterial { Tile, Quartz, Granite, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, StoneSheet, Brick, Paint });
+words!(KitchenLayout { Auto, Straight, L, Parallel, U });
+words!(ShutterStyle { Flat, Shaker, Fluted });
+words!(Handle { None, Bar, Knob, Edge });
+words!(WallUnits { Cabinets, Glass, Shelves, Mixed, None });
+words!(Hood { Chimney, Box, Hidden });
+words!(Appliance { Steel, Black, White });
+/// The parts of a design that can be changed on their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Part { Wall, Feature, Floor, Ceiling, Light, Curtain, Accent, Furniture, KitchenLayout, Island, TallUnit, ShutterStyle, Handles, Metal, WallUnits, BaseColour, WallUnitColour, LoftColour, TallUnitColour, Worktop, Splash, ShelfLight, Hood, Appliances }
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Item {
     #[serde(rename = "sofa-3")]
@@ -127,6 +141,53 @@ pub struct Furniture {
     pub second: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Shutters {
+    pub material: ShutterMaterial,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Worktop {
+    pub material: CounterMaterial,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Splash {
+    pub material: SplashMaterial,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Kitchen {
+    /// auto unless the customer asks for a shape; the pictures show another room.
+    pub layout: KitchenLayout,
+    pub island: bool,
+    /// A full-height unit with built-in oven and microwave.
+    pub tall: bool,
+    pub front: ShutterStyle,
+    pub handle: Handle,
+    /// Colour of handles, tap and lamp metal.
+    pub metal: String,
+    /// What hangs on the wall above the worktop.
+    pub upper: WallUnits,
+    /// The wall units reach the ceiling.
+    pub to_ceiling: bool,
+    pub lower_finish: Shutters,
+    pub upper_finish: Shutters,
+    /// The loft: a separate top row above the wall units, up to the ceiling. Null when it has the wall units' finish or there is none.
+    pub loft_finish: Option<Shutters>,
+    pub tall_finish: Shutters,
+    pub counter: Worktop,
+    /// The wall between worktop and wall units.
+    pub splash: Splash,
+    /// Light strips under the wall units and shelves.
+    pub glow: bool,
+    pub hood: Hood,
+    pub appliance: Appliance,
+}
+
 /// The design as Claude describes it.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Reading {
@@ -151,8 +212,12 @@ pub struct Reading {
     /// Colour of the loose cushions.
     pub accent_color: String,
     pub furniture: Vec<Furniture>,
+    /// Only for a kitchen, null for every other room.
+    pub kitchen: Option<Kitchen>,
     /// Things in the picture that these words cannot describe, each in a few plain words. At most 5.
     pub not_covered: Vec<String>,
+    /// Three different small changes that would suit this design, each as the customer would ask for it, in at most 7 words.
+    pub ideas: Vec<String>,
 }
 
 /// `#rrggbb` in lower case, or a neutral colour when it is something else.
@@ -187,8 +252,88 @@ impl Reading {
                 .take(20)
                 .map(|f| g::DesignItem { item: f.item.word(), count: f.count.clamp(1, 4), style: f.style.word(), material: f.material.word(), color: colour(&f.color), second: f.second.as_deref().map(colour) })
                 .collect(),
+            kitchen: self.kitchen.map(|k| {
+                let f = |m: String, c: &str| g::DesignFinish { material: m, color: colour(c) };
+                g::KitchenDesign {
+                    layout: k.layout.word(),
+                    island: k.island,
+                    tall: k.tall,
+                    front: k.front.word(),
+                    handle: k.handle.word(),
+                    metal: colour(&k.metal),
+                    upper: k.upper.word(),
+                    to_ceiling: k.to_ceiling,
+                    lower_finish: f(k.lower_finish.material.word(), &k.lower_finish.color),
+                    upper_finish: f(k.upper_finish.material.word(), &k.upper_finish.color),
+                    loft_finish: k.loft_finish.as_ref().filter(|_| k.to_ceiling).map(|l| f(l.material.word(), &l.color)),
+                    tall_finish: f(k.tall_finish.material.word(), &k.tall_finish.color),
+                    counter: f(k.counter.material.word(), &k.counter.color),
+                    splash: f(k.splash.material.word(), &k.splash.color),
+                    glow: k.glow,
+                    hood: k.hood.word(),
+                    appliance: k.appliance.word(),
+                }
+            }),
         }
     }
+}
+
+/// A change the customer asked for.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Revision {
+    /// What you change, each as one short plain sentence to the customer, such as "Base cabinets are now sage green." Empty when nothing can be changed. At most 6.
+    pub changes: Vec<String>,
+    /// Wishes that the software cannot show or that contradict the room, each with the nearest thing that is possible, in one short plain sentence. At most 4.
+    pub not_possible: Vec<String>,
+    /// Every part you changed and no other. Parts not named here stay as they are, whatever `design` says.
+    pub changed: Vec<Part>,
+    /// The whole design after the change.
+    pub design: Reading,
+}
+
+/// Takes over only the parts that were changed, so nothing else can drift.
+pub fn merge(old: &g::RoomDesign, new: g::RoomDesign, changed: &[Part]) -> g::RoomDesign {
+    let mut d = old.clone();
+    if changed.is_empty() {
+        return d;
+    }
+    d.summary = new.summary;
+    let nk = new.kitchen;
+    for p in changed {
+        match p {
+            Part::Wall => d.wall = new.wall.clone(),
+            Part::Feature => d.feature = new.feature.clone(),
+            Part::Floor => d.floor = new.floor.clone(),
+            Part::Ceiling => d.ceiling = new.ceiling.clone(),
+            Part::Light => d.light = new.light.clone(),
+            Part::Curtain => d.curtain = new.curtain.clone(),
+            Part::Accent => d.accent = new.accent.clone(),
+            Part::Furniture => d.furniture = new.furniture.clone(),
+            _ => {
+                let (Some(k), Some(n)) = (d.kitchen.as_mut(), nk.as_ref()) else { continue };
+                match p {
+                    Part::KitchenLayout => k.layout = n.layout.clone(),
+                    Part::Island => k.island = n.island,
+                    Part::TallUnit => k.tall = n.tall,
+                    Part::ShutterStyle => k.front = n.front.clone(),
+                    Part::Handles => k.handle = n.handle.clone(),
+                    Part::Metal => k.metal = n.metal.clone(),
+                    Part::WallUnits => (k.upper, k.to_ceiling) = (n.upper.clone(), n.to_ceiling),
+                    Part::BaseColour => k.lower_finish = n.lower_finish.clone(),
+                    Part::WallUnitColour => k.upper_finish = n.upper_finish.clone(),
+                    Part::LoftColour => k.loft_finish = n.loft_finish.clone(),
+                    Part::TallUnitColour => k.tall_finish = n.tall_finish.clone(),
+                    Part::Worktop => k.counter = n.counter.clone(),
+                    Part::Splash => k.splash = n.splash.clone(),
+                    Part::ShelfLight => k.glow = n.glow,
+                    Part::Hood => k.hood = n.hood.clone(),
+                    Part::Appliances => k.appliance = n.appliance.clone(),
+                    _ => {}
+                }
+            }
+        }
+    }
+    d
 }
 
 /// Second look: the reference next to the finished 3D room.

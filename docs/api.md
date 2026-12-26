@@ -188,6 +188,15 @@ Work heads (ordered): `earthwork, foundation, rcc_frame, masonry, plaster, floor
 `RateRow = { id, code, name, category, state_code|null, city|null, unit, rate: string, gst_pct, effective_from, source: "company_rates"|"state_sor"|"cpwd_dsr", sample: bool, updated_at }`
 `sample: true` marks seed rates that are placeholders and must be replaced by the client.
 
+## Room designs (design service)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/designs/status` | – | `{ ready, max_pictures }`; `ready` is false until a Claude key is set |
+| POST | `/designs/read` | multipart `image` (0 or more), `room`, `wish?` | `DesignReply`: a design from pictures, words or both |
+| POST | `/designs/revise` | multipart `wish`, `design`, `room`, `earlier?`, `image?`, `view?` | `DesignReply` with `changes`; only the parts asked for differ |
+| POST | `/designs/compare` | multipart `image`, `view`, `design` | `DesignReply` with `differences`, corrected to match the pictures |
+
 ## Warnings added in December 2026
 
 `Issue.code` values the screens and the BOQ can show. None of them blocks a calculation.

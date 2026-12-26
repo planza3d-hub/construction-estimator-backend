@@ -21,7 +21,7 @@ changing the frontend.
 | `cad-service` | DWG / DXF / PDF → floor plans, room detection | – |
 | `pricing-service` | Material catalogue, rates | projects (audit) |
 | `estimation-service` | Requirements reference data, structure preview, BOQ, Excel | projects, pricing |
-| `design-service` | Reads reference photos of an interior into a room design, compares the 3D room with them | Claude API (only with `ANTHROPIC_API_KEY`) |
+| `design-service` | Turns reference photos and the customer's words into a room design, changes it on request, compares the 3D room with the photos | Claude API (only with `ANTHROPIC_API_KEY`) |
 
 ## Rules
 
@@ -64,6 +64,10 @@ plan (`designs`), drawn by the web app and measured for the BOQ in
 draws. Only the pictures and the room size are sent to it. A new material or
 piece has to be added in three places: `lib/design/room-design.ts` (web app),
 `services/design-service/src/words.rs` (what Claude may choose) and the BOQ.
+
+A follow-up request (`/designs/revise`) returns a whole design plus the list of
+parts that were changed. The service takes over only those parts (`merge` in
+`words.rs`), so a request for green cabinets cannot alter the floor.
 
 **A new library item (furniture, site item)** needs no new code in the backend:
 one line in `crates/takeoff/data/library_items.csv`, and its code and rate in

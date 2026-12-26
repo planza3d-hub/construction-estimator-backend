@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use geometry::primitives::{point_in_polygon, project};
-use geometry::{FloorPlan, Opening, OpeningKind, Point, Room, RoomDesign, WallKind};
+use geometry::{FloorPlan, KitchenDesign, Opening, OpeningKind, Point, Room, RoomDesign, RoomKind, WallKind};
 use intake::FlooringMaterial;
 use rules::Storey;
 use shared::{Confidence, Derivation, Unit};
@@ -44,7 +44,7 @@ fn wall_code(material: &str, style: &str) -> Option<&'static str> {
     })
 }
 
-const DESCRIPTIONS: [(&str, &str, Unit); 18] = [
+const DESCRIPTIONS: [(&str, &str, Unit); 24] = [
     ("int_wall_veneer", "Wood veneer wall panelling", Unit::M2),
     ("int_wall_marble", "Marble / stone slab on wall", Unit::M2),
     ("int_wall_cladding", "Brick / stone wall cladding", Unit::M2),
@@ -63,7 +63,110 @@ const DESCRIPTIONS: [(&str, &str, Unit); 18] = [
     ("int_curtain", "Curtains with track", Unit::M2),
     ("int_curtain_sheer", "Sheer curtains with track", Unit::M2),
     ("int_blind", "Blinds", Unit::M2),
+    ("int_top_granite", "Granite kitchen worktop, polished edge", Unit::M2),
+    ("int_top_quartz", "Quartz kitchen worktop, polished edge", Unit::M2),
+    ("int_top_marble", "Marble kitchen worktop, polished edge", Unit::M2),
+    ("int_top_wood", "Solid wood kitchen worktop, oiled", Unit::M2),
+    ("int_shutter_acrylic", "Glossy acrylic shutters (extra over laminate)", Unit::M2),
+    ("int_shutter_veneer", "Wood veneer shutters (extra over laminate)", Unit::M2),
 ];
+
+/// Worktop height, underside of the wall units and depth of the worktop
+/// (same sizes as `KITCHEN` in `arrange-kitchen.ts` of the web app).
+const TOP: f64 = 0.86;
+const WALL_FROM: f64 = 1.46;
+const WORKTOP: f64 = 0.6;
+
+/// Whether the kitchen units of this room are measured one by one, which
+/// replaces the standard platform and its tiles.
+pub(crate) fn fitted_kitchen(ctx: &Ctx, plan: &FloorPlan, room: &str) -> bool {
+    ctx.i.services.interiors
+        && plan.designs.iter().any(|d| d.room_id == room && d.kitchen.is_some())
+        && plan.rooms.iter().find(|r| r.id == room && r.kind == RoomKind::Kitchen).is_some_and(|r| {
+            plan.objects.iter().any(|o| o.item.starts_with("counter") && point_in_polygon(Point::new(o.x, o.y), &r.polygon))
+        })
+}
+
+/// Worktops, the wall above them, light below the wall units and better shutters.
+fn kitchen(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], k: &KitchenDesign, add: &mut impl FnMut(&'static str, f64)) {
+    let units = || plan.objects.iter().filter(|o| point_in_polygon(Point::new(o.x, o.y), &room.polygon));
+    let mut top = 0.0;
+    let mut splash = 0.0;
+    let better = |finish: &str, area: f64, add: &mut dyn FnMut(&'static str, f64)| match finish {
+        "gloss" => add("int_shutter_acrylic", area),
+        "walnut" | "oak" | "teak" => add("int_shutter_veneer", area),
+        _ => {}
+    };
+    for o in units() {
+        let h = o.height.unwrap_or(TOP);
+        match o.item.as_str() {
+            "counter" | "counter-l" => {
+                let run = if o.item == "counter-l" { o.width + o.depth - WORKTOP } else { o.width };
+                top += run * WORKTOP;
+                better(&k.lower_finish.material, run * (TOP - 0.1), add);
+                // windows above the worktop have no covering; it stops at their sill
+                let a = o.rotation.to_radians();
+                let back = Point::new(o.x - a.sin() * o.depth / 2.0, o.y + a.cos() * o.depth / 2.0);
+                let glass: f64 = plan
+                    .openings
+                    .iter()
+                    .filter(|w| ids.contains(&w.id) && matches!(w.kind, OpeningKind::Window | OpeningKind::Ventilator))
+                    .filter_map(|w| {
+                        let wall = plan.wall(&w.wall_id)?;
+                        let c = wall.start.add(wall.end.sub(wall.start).unit().scale(w.position)).sub(back);
+                        let (along, off) = (c.x * a.cos() + c.y * a.sin(), c.y * a.cos() - c.x * a.sin());
+                        let d = ctx.opening_dims(w);
+                        let wide = (o.width / 2.0).min(along + d.width / 2.0) - (-o.width / 2.0).max(along - d.width / 2.0);
+                        (off.abs() < 0.35 && wide > 0.0).then(|| wide * (WALL_FROM.min(d.sill + d.height) - d.sill.max(TOP)).max(0.0))
+                    })
+                    .sum();
+                splash += (run * (WALL_FROM - TOP) - glass).max(0.0);
+            }
+            // the slab runs down to the floor at both ends
+            "island" => {
+                top += o.width * o.depth + 2.0 * h * o.depth;
+                better(&k.lower_finish.material, 2.0 * o.width * h, add);
+            }
+            "wall-cabinet" => {
+                // above 0.72 m, and above the fridge, comes the loft row
+                let over = o.elevation.unwrap_or(WALL_FROM) > WALL_FROM + 0.2;
+                let loft = if over { h } else if h > 1.0 { h - 0.72 } else { 0.0 };
+                better(&k.upper_finish.material, o.width * (h - loft), add);
+                better(&k.loft_finish.as_ref().unwrap_or(&k.upper_finish).material, o.width * loft, add);
+                // not the one above the fridge
+                if k.glow && o.elevation.unwrap_or(WALL_FROM) < 1.6 {
+                    add("int_cove_light", o.width);
+                }
+            }
+            // tiles go up behind the shelves
+            "wall-shelf" => {
+                splash += o.width * h;
+                if k.glow {
+                    add("int_cove_light", 2.0 * o.width);
+                }
+            }
+            "tall-unit" => better(&k.tall_finish.material, o.width * h, add),
+            "chimney" if k.hood != "chimney" => better(&k.upper_finish.material, o.width * h, add),
+            _ => {}
+        }
+    }
+    add(
+        match k.counter.material.as_str() {
+            "granite" => "int_top_granite",
+            "marble_white" | "marble_beige" | "marble_black" | "travertine" => "int_top_marble",
+            "walnut" | "oak" | "teak" => "int_top_wood",
+            _ => "int_top_quartz",
+        },
+        top,
+    );
+    let cover = match k.splash.material.as_str() {
+        "granite" | "quartz" => Some("int_wall_marble"),
+        m => wall_code(m, "plain"),
+    };
+    if let Some(code) = cover {
+        add(code, splash);
+    }
+}
 
 struct Edge {
     a: Point,
@@ -201,8 +304,14 @@ fn measure(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], d: &RoomDes
         let inset = if d.ceiling.style == "plain" { 0.55 } else { 0.275 };
         add("int_spot_light", edges.iter().filter(|e| e.len > 2.0 * inset).map(|e| ((e.len - 2.0 * inset) / 1.15).round().max(1.0)).sum());
     }
+    let fitted = d.kitchen.as_ref().filter(|_| fitted_kitchen(ctx, plan, &room.id));
+    if let Some(k) = fitted {
+        kitchen(ctx, plan, room, ids, k, add);
+    }
+    let island = fitted.and_then(|_| plan.objects.iter().find(|o| o.item == "island" && point_in_polygon(Point::new(o.x, o.y), &room.polygon))).map(|o| o.width);
     match d.light.fixture.as_str() {
-        "pendant" => add("int_pendant", 1.0),
+        // over an island hang two or three
+        "pendant" => add("int_pendant", island.map_or(1.0, |w| if w > 1.7 { 3.0 } else { 2.0 })),
         "chandelier" => add("int_chandelier", 1.0),
         // three glass globes on one plate
         "globes" => add("int_globe_light", 1.0),

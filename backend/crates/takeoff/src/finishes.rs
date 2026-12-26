@@ -381,7 +381,8 @@ pub(crate) fn flooring(ctx: &Ctx, st: &Storey, acc: &mut Acc) {
         if r.kind.is_wet() {
             dado_toilet += (r.perimeter - dw).max(0.0) * f.toilet_dado_height;
         }
-        if r.kind == RoomKind::Kitchen {
+        // a designed kitchen is measured unit by unit in `interiors`
+        if r.kind == RoomKind::Kitchen && !crate::interiors::fitted_kitchen(ctx, plan, &r.id) {
             kitchens += 1;
             dado_kitchen += f.kitchen_platform_length * f.kitchen_dado_height;
         }

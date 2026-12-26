@@ -242,6 +242,7 @@ mod tests {
             (&g, "files/1", Projects),
             (&p, "projects/1/references", Projects),
             (&p, "designs/read", Design),
+            (&p, "designs/revise", Design),
             (&g, "dashboard/stats", Projects),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");

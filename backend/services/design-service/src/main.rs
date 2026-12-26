@@ -36,7 +36,7 @@ impl WithKeys for App {
 }
 
 fn router(app: App) -> Router {
-    Router::new().route("/api/v1/designs/status", get(status)).route("/api/v1/designs/read", post(read)).route("/api/v1/designs/compare", post(compare)).with_state(app)
+    Router::new().route("/api/v1/designs/status", get(status)).route("/api/v1/designs/read", post(read)).route("/api/v1/designs/revise", post(revise)).route("/api/v1/designs/compare", post(compare)).with_state(app)
 }
 
 #[tokio::main]
@@ -62,7 +62,14 @@ struct Form {
     views: Vec<Picture>,
     room: String,
     design: String,
+    /// What the customer asks for, in their own words.
+    wish: String,
+    /// Their earlier requests for this room, one per line.
+    earlier: String,
 }
+
+/// Characters of a request; plenty for a paragraph.
+const MAX_WISH: usize = 1500;
 
 impl Form {
     async fn read(mut mp: Multipart) -> ApiResult<Self> {
@@ -79,12 +86,14 @@ impl Form {
                     if name == "image" { f.images.push(p) } else { f.views.push(p) }
                 }
                 "room" => f.room = part.text().await?.chars().take(1000).collect(),
-                "design" => f.design = part.text().await?,
+                "design" => f.design = part.text().await?.chars().take(20_000).collect(),
+                "wish" => f.wish = part.text().await?.trim().chars().take(MAX_WISH).collect(),
+                "earlier" => f.earlier = part.text().await?.trim().chars().take(2 * MAX_WISH).collect(),
                 _ => {}
             }
         }
-        if f.images.is_empty() {
-            return Err(ApiError::bad_request("attach at least one picture"));
+        if f.images.is_empty() && f.wish.is_empty() {
+            return Err(ApiError::bad_request("attach a picture or say what you would like"));
         }
         if f.images.len() > MAX_PICTURES || f.views.len() > MAX_PICTURES {
             return Err(ApiError::validation(format!("Use at most {MAX_PICTURES} pictures")));
@@ -103,7 +112,19 @@ struct Reply {
     /// What the 3D library cannot show.
     not_covered: Vec<String>,
     differences: Vec<String>,
+    /// What a request changed, in words for the customer.
+    changes: Vec<String>,
+    /// Requests that would suit next.
+    ideas: Vec<String>,
     cost_usd: f64,
+}
+
+/// The design as sent by the web app, without what only matters there.
+fn sent_design(json: &str) -> ApiResult<RoomDesign> {
+    let mut d: RoomDesign = serde_json::from_str(json).map_err(|e| ApiError::bad_request(format!("design: {e}")))?;
+    d.room_id.clear();
+    d.references.clear();
+    Ok(d)
 }
 
 /// Every question costs money, so only people who may edit can ask.
@@ -111,30 +132,48 @@ async fn read(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Jso
     u.require_edit()?;
     let claude = client(&s)?;
     let f = Form::read(mp).await?;
-    let a = claude::read(claude, f.images, &f.room).await?;
+    let a = claude::read(claude, f.images, &f.room, &f.wish).await?;
     if !a.value.is_interior {
         return Err(ApiError::validation("These pictures do not show the inside of a room. Upload photos or a video of an interior."));
     }
     let mut reading = a.value;
     let not_covered = std::mem::take(&mut reading.not_covered);
-    Ok(Json(Reply { design: reading.into_design(), not_covered, differences: Vec::new(), cost_usd: a.cost }))
+    let ideas = std::mem::take(&mut reading.ideas);
+    Ok(Json(Reply { design: reading.into_design(), not_covered, differences: Vec::new(), changes: Vec::new(), ideas, cost_usd: a.cost }))
+}
+
+/// "Make the shelves oak": changes that part and leaves the rest alone.
+async fn revise(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Json<Reply>> {
+    u.require_edit()?;
+    let claude = client(&s)?;
+    let f = Form::read(mp).await?;
+    if f.wish.is_empty() {
+        return Err(ApiError::bad_request("say what should change"));
+    }
+    let old = sent_design(&f.design)?;
+    let a = claude::revise(claude, f.images, f.views, &f.room, &serde_json::to_string(&old).map_err(ApiError::internal)?, &f.earlier, &f.wish).await?;
+    let mut r = a.value;
+    let ideas = std::mem::take(&mut r.design.ideas);
+    let design = words::merge(&old, r.design.into_design(), &r.changed);
+    // it may only say it changed something when it did
+    let changes = if design == old { Vec::new() } else { r.changes };
+    Ok(Json(Reply { design, not_covered: r.not_possible, differences: Vec::new(), changes, ideas, cost_usd: a.cost }))
 }
 
 async fn compare(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Json<Reply>> {
     u.require_edit()?;
     let claude = client(&s)?;
     let f = Form::read(mp).await?;
-    if f.views.is_empty() {
-        return Err(ApiError::bad_request("attach a picture of the 3D room"));
+    if f.views.is_empty() || f.images.is_empty() {
+        return Err(ApiError::bad_request("attach the reference and a picture of the 3D room"));
     }
     // only the design itself goes out, in the known form
-    let mut design: RoomDesign = serde_json::from_str(&f.design).map_err(|e| ApiError::bad_request(format!("design: {e}")))?;
-    design.room_id.clear();
-    design.references.clear();
+    let design = sent_design(&f.design)?;
     let a = claude::compare(claude, f.images, f.views, &serde_json::to_string(&design).map_err(ApiError::internal)?).await?;
     let mut reading = a.value.corrected;
     let not_covered = std::mem::take(&mut reading.not_covered);
-    Ok(Json(Reply { design: reading.into_design(), not_covered, differences: a.value.differences, cost_usd: a.cost }))
+    let ideas = std::mem::take(&mut reading.ideas);
+    Ok(Json(Reply { design: reading.into_design(), not_covered, differences: a.value.differences, changes: Vec::new(), ideas, cost_usd: a.cost }))
 }
 
 #[cfg(test)]
@@ -150,8 +189,20 @@ mod tests {
             "feature": { "place": "tv", "style": "fluted", "material": "walnut", "color": "7a5236", "centre": { "material": "marble_white", "color": "#eeeeee" }, "glow": true },
             "floor": { "material": "marble_beige", "color": "#e6dccd" }, "ceiling_style": "cove", "ceiling_color": "white", "ceiling_glow": true, "ceiling_spots": true,
             "light_tone": "warm", "light_fixture": "none", "curtain_style": "layered", "curtain_color": "#cdbda6", "accent_color": "#a5673f",
-            "furniture": [{ "item": "sofa-3", "count": 1, "style": "modern", "material": "linen", "color": "#e4dccf", "second": null }], "not_covered": ["a fireplace"]
+            "furniture": [{ "item": "sofa-3", "count": 1, "style": "modern", "material": "linen", "color": "#e4dccf", "second": null }], "kitchen": null, "not_covered": ["a fireplace"], "ideas": ["Make the sofa green"]
         })
+    }
+
+    fn kitchen() -> Value {
+        let mut r = reading();
+        r["feature"]["place"] = json!("none");
+        r["furniture"] = json!([]);
+        r["kitchen"] = json!({
+            "layout": "auto", "island": true, "tall": true, "front": "flat", "handle": "none", "metal": "#8c7352", "upper": "glass", "to_ceiling": true,
+            "lower_finish": { "material": "walnut", "color": "#7b5438" }, "upper_finish": { "material": "gloss", "color": "#ece4d6" }, "tall_finish": { "material": "walnut", "color": "#7b5438" },
+            "counter": { "material": "marble_white", "color": "#ece9e4" }, "splash": { "material": "marble_white", "color": "#ece9e4" }, "glow": true, "hood": "hidden", "appliance": "black"
+        });
+        r
     }
 
     fn picture() -> Picture {
@@ -162,7 +213,7 @@ mod tests {
     async fn pictures_become_a_design() {
         let api = MockHttpClient::new();
         api.push_message(BetaMessage::mock(reading().to_string()));
-        let a = claude::read(&api.client(), vec![picture(), picture()], "5.3 × 5.0 m, 2.85 m high").await.unwrap_or_else(|e| panic!("{}", e.message));
+        let a = claude::read(&api.client(), vec![picture(), picture()], "5.3 × 5.0 m, 2.85 m high", "").await.unwrap_or_else(|e| panic!("{}", e.message));
         let sent = api.last_request().json();
         assert_eq!(sent["model"], "claude-opus-5-6");
         assert_eq!(sent["output_config"]["effort"], "high");
@@ -180,7 +231,40 @@ mod tests {
     async fn a_wrong_answer_is_an_error_not_a_design() {
         let api = MockHttpClient::new();
         api.push_message(BetaMessage::mock("I see a nice room"));
-        assert!(claude::read(&api.client(), vec![picture()], "").await.is_err());
+        assert!(claude::read(&api.client(), vec![picture()], "", "").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn words_alone_make_a_kitchen() {
+        let api = MockHttpClient::new();
+        api.push_message(BetaMessage::mock(kitchen().to_string()));
+        let a = claude::read(&api.client(), vec![], "Kitchen, 2.8 × 3.6 m", "italian kitchen in walnut").await.unwrap_or_else(|e| panic!("{}", e.message));
+        let sent = api.last_request().json().to_string();
+        assert!(sent.contains("italian kitchen in walnut") && !sent.contains("Reference pictures:"));
+        let k = a.value.into_design().kitchen.expect("kitchen");
+        assert_eq!((k.lower_finish.material.as_str(), k.upper.as_str(), k.counter.material.as_str()), ("walnut", "glass", "marble_white"));
+    }
+
+    /// Claude may repaint the whole room in its answer; only what it lists as changed counts.
+    #[tokio::test]
+    async fn a_request_changes_only_what_it_names() {
+        let old = serde_json::from_value::<Reading>(kitchen()).unwrap().into_design();
+        let mut new = kitchen();
+        new["wall_color"] = json!("#ff0000");
+        new["kitchen"]["upper"] = json!("shelves");
+        new["kitchen"]["lower_finish"] = json!({ "material": "matte", "color": "#8a9a7b" });
+        new["kitchen"]["counter"]["material"] = json!("granite");
+        let api = MockHttpClient::new();
+        api.push_message(BetaMessage::mock(json!({ "changes": ["Base cabinets are sage green.", "Open shelves instead of glass."], "not_possible": [], "changed": ["base_colour", "wall_units"], "design": new }).to_string()));
+        let a = claude::revise(&api.client(), vec![], vec![picture()], "Kitchen", &serde_json::to_string(&old).unwrap(), "make it warmer", "green cabinets and open shelfs").await.unwrap_or_else(|e| panic!("{}", e.message));
+        let sent = api.last_request().json();
+        assert_eq!(sent["output_config"]["effort"], "medium");
+        assert!(sent.to_string().contains("green cabinets and open shelfs") && sent.to_string().contains("make it warmer"));
+        let d = merge(&old, a.value.design.into_design(), &a.value.changed);
+        let (k, was) = (d.kitchen.unwrap(), old.kitchen.unwrap());
+        assert_eq!((k.lower_finish.color.as_str(), k.upper.as_str()), ("#8a9a7b", "shelves"));
+        assert_eq!(k.counter, was.counter, "the worktop was not mentioned");
+        assert_eq!(d.wall, old.wall, "nor the walls");
     }
 
     #[test]
@@ -210,6 +294,25 @@ mod tests {
         same("WALL_MATERIALS", WallMaterial::ALL.iter().map(|w| w.word()).collect());
         same("FLOOR_MATERIALS", FloorMaterial::ALL.iter().map(|w| w.word()).collect());
         same("FURNITURE_MATERIALS", FurnitureMaterial::ALL.iter().map(|w| w.word()).collect());
+        same("SHUTTER_MATERIALS", ShutterMaterial::ALL.iter().map(|w| w.word()).collect());
+        same("COUNTER_MATERIALS", CounterMaterial::ALL.iter().map(|w| w.word()).collect());
+        same("SPLASH_MATERIALS", SplashMaterial::ALL.iter().map(|w| w.word()).collect());
+        let from = &ts[ts.find("export const KITCHEN_OPTIONS").expect("KITCHEN_OPTIONS missing")..];
+        let options = &from[..from.find("} as const").unwrap()];
+        for (name, mine) in [
+            ("layout", KitchenLayout::ALL.iter().map(|w| w.word()).collect::<Vec<_>>()),
+            ("front", ShutterStyle::ALL.iter().map(|w| w.word()).collect()),
+            ("handle", Handle::ALL.iter().map(|w| w.word()).collect()),
+            ("upper", WallUnits::ALL.iter().map(|w| w.word()).collect()),
+            ("hood", Hood::ALL.iter().map(|w| w.word()).collect()),
+            ("appliance", Appliance::ALL.iter().map(|w| w.word()).collect()),
+        ] {
+            let line = options.lines().find(|l| l.trim_start().starts_with(&format!("{name}: {{"))).unwrap_or_else(|| panic!("{name} missing"));
+            assert_eq!(line.matches("\", ").count() + 1, mine.len(), "{name}");
+            for w in mine {
+                assert!(line.contains(&format!("{w}: \"")), "{name} {w} is unknown to the web app");
+            }
+        }
         same("DESIGN_ITEMS", Item::ALL.iter().map(|w| w.word()).collect());
         let types = include_str!("../../../../frontend/src/lib/types.ts");
         for w in [FeatureStyle::ALL.iter().map(|w| w.word()).collect::<Vec<_>>(), FeaturePlace::ALL.iter().map(|w| w.word()).collect(), CeilingStyle::ALL.iter().map(|w| w.word()).collect(), Tone::ALL.iter().map(|w| w.word()).collect(), Fixture::ALL.iter().map(|w| w.word()).collect(), CurtainStyle::ALL.iter().map(|w| w.word()).collect()].concat() {

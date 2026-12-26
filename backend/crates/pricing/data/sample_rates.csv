@@ -216,3 +216,14 @@ site_ev_charger,nos,35000
 int_wall_sheet,sqft,220
 int_wall_boxing,sqft,140
 int_globe_light,nos,12000
+int_kitchen_wall,sqft,1100
+int_kitchen_shelf,m,3200
+int_kitchen_tall,nos,95000
+int_chimney,nos,16000
+int_bar_stool,nos,6500
+int_top_granite,sqft,350
+int_top_quartz,sqft,650
+int_top_marble,sqft,550
+int_top_wood,sqft,900
+int_shutter_acrylic,sqft,350
+int_shutter_veneer,sqft,300
