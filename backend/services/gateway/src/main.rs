@@ -35,10 +35,11 @@ enum Service {
     Design,
     Marketing,
     Works,
+    Planner,
 }
 
 impl Service {
-    const ALL: [Service; 8] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works];
+    const ALL: [Service; 9] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner];
 
     /// Name, environment variable with its URL, default URL.
     fn info(self) -> (&'static str, &'static str, &'static str) {
@@ -51,6 +52,7 @@ impl Service {
             Service::Design => ("design", "DESIGN_URL", "http://127.0.0.1:8106"),
             Service::Marketing => ("marketing", "MARKETING_URL", "http://127.0.0.1:8107"),
             Service::Works => ("works", "WORKS_URL", "http://127.0.0.1:8108"),
+            Service::Planner => ("planner", "PLANNER_URL", "http://127.0.0.1:8109"),
         }
     }
 }
@@ -63,6 +65,7 @@ fn route(method: &Method, path: &str) -> Option<Service> {
         ["capabilities"] | ["geometry", ..] => Service::Cad,
         ["rates", ..] => Service::Pricing,
         ["designs", ..] => Service::Design,
+        ["planner", ..] => Service::Planner,
         ["marketing" | "hooks", ..] => Service::Marketing,
         ["works" | "shared", ..] => Service::Works,
         ["projects", _, "estimates"] if method == Method::POST => Service::Estimation,
@@ -270,6 +273,7 @@ mod tests {
             (&p, "hooks/meta", Marketing),
             (&g, "works/projects/1", Works),
             (&g, "shared/key", Works),
+            (&p, "planner/suggest", Planner),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");
         }

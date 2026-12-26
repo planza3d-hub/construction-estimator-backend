@@ -2223,6 +2223,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "planner"
+version = "0.1.0"
+dependencies = [
+ "geometry",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "planner-service"
+version = "0.1.0"
+dependencies = [
+ "anthropic",
+ "anyhow",
+ "axum",
+ "planner",
+ "schemars",
+ "serde",
+ "serde_json",
+ "service-kit",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

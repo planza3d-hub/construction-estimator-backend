@@ -38,6 +38,9 @@ pub struct FloorPlan {
     /// Interior design per room.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub designs: Vec<crate::RoomDesign>,
+    /// Where north lies: degrees clockwise from "up" on the drawing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub north: Option<f64>,
 }
 
 /// One library item placed on a plan. `item` is the catalogue id

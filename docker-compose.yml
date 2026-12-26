@@ -16,6 +16,7 @@ x-service: &service
     PRICING_URL: http://pricing:8104
     ESTIMATION_URL: http://estimation:8105
     DESIGN_URL: http://design:8106
+    PLANNER_URL: http://planner:8109
     MARKETING_URL: http://marketing:8107
     WORKS_URL: http://works:8108
 
@@ -52,6 +53,12 @@ services:
   design:
     <<: *service
     build: { context: backend, args: { SERVICE: design-service } }
+    environment:
+      <<: *env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  planner:
+    <<: *service
+    build: { context: backend, args: { SERVICE: planner-service } }
     environment:
       <<: *env
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

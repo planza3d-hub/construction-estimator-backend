@@ -12,7 +12,8 @@ changing the frontend.
                            ├─ estimation  :8105    (stores nothing)
                            ├─ design      :8106    (stores nothing) ── Claude API
                            ├─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, Sarvam, Claude API
-                           └─ works       :8108 ── wrk_* tables
+                           ├─ works       :8108 ── wrk_* tables
+                           └─ planner     :8109    (stores nothing) ── Claude API
 ```
 
 | Service | Does | Calls |
@@ -26,6 +27,7 @@ changing the frontend.
 | `design-service` | Turns reference photos and the customer's words into a room design, changes it on request, compares the 3D room with the photos | Claude API (only with `ANTHROPIC_API_KEY`) |
 | `marketing-service` | Ads and their results, leads, WhatsApp chats and templates, AI calls, follow-ups | projects (audit), Meta, Google Ads, Sarvam, Claude API |
 | `works-service` | Work after the order: stages, photos, payments, extra work, contractors, quality, the customer page | projects (files, plans for the 3D home, audit) |
+| `planner-service` | Plan maker: suggests complete house plans for a plot and a wish list, and changes them on request | Claude API (only for wishes written in words) |
 
 ## Rules
 
@@ -60,6 +62,18 @@ before a new migration refuses to start after it: release all five together.
 
 Likely next ones: photoreal rendering (long jobs, wants its own queue and a
 graphics card) and notifications.
+
+## Plan maker
+
+- The plans come from `crates/planner`, not from Claude. It tries hundreds of
+  layouts in a few seconds and gives out only those that pass its own checks (room sizes,
+  daylight, doors, plumbing, stairs, setbacks). Same brief and `seed`: same start of the search.
+- Claude only turns the client's own words into settings of the `Brief`.
+- Setbacks per place, room sizes and vastu rules are data in that crate, each with
+  its source. They are starting values: the local authority decides.
+- `FloorPlan.north` says how far north is turned; the compass, the side names and the
+  vastu zones all follow from it.
+- `cargo run --release -p planner --example changes -- 30 40 2 3` (width, depth, floors, bedrooms) tries every "bigger" and "move".
 
 ## Marketing
 

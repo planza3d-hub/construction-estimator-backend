@@ -1,0 +1,63 @@
+{
+  "note": "Starting values from published summaries, not from the gazette. The local office decides.",
+  "areas": [
+    { "id": "bengaluru", "name": "Bengaluru", "state": "KA", "cities": ["bengaluru", "bangalore"],
+      "source": "Zonal Regulations amendment of 5 January 2026, Table 8, as summarised by a law firm",
+      "link": "https://corporate.cyrilamarchandblogs.com/2026/02/amendment-to-zonal-regulations-under-revised-master-plan-2015-streamlining-setback-requirements-and-parking-provisions-in-bengaluru/",
+      "sure": true,
+      "bands": [
+        { "up_to": 60, "front": 0.75, "back": 0, "side1": 0.6, "side2": 0 },
+        { "up_to": 150, "front": 0.9, "back": 0.7, "side1": 0.7, "side2": 0 },
+        { "up_to": 250, "front": 1.0, "back": 0.8, "side1": 0.8, "side2": 0.8 },
+        { "up_to": 4000, "front_pct": 12, "back_pct": 8, "side_pct": 8 },
+        { "up_to": null, "front": 5, "back": 5, "side1": 5, "side2": 5 } ] },
+    { "id": "delhi", "name": "Delhi", "state": "DL", "cities": [],
+      "source": "Master Plan table 7.3, as given in an architects' reference", "link": "https://www.studiomatrx.org/india/delhi/setbacks", "sure": true,
+      "bands": [
+        { "up_to": 100, "front": 0, "back": 0, "side1": 0, "side2": 0 },
+        { "up_to": 250, "front": 3, "back": 0, "side1": 0, "side2": 0 },
+        { "up_to": 500, "front": 3, "back": 3, "side1": 3, "side2": 0 },
+        { "up_to": 2000, "front": 6, "back": 3, "side1": 3, "side2": 3 },
+        { "up_to": null, "front": 9, "back": 6, "side1": 6, "side2": 6 } ] },
+    { "id": "telangana", "name": "Telangana and Andhra Pradesh", "state": "TS", "states": ["TG", "TS", "AP"], "cities": [],
+      "source": "G.O. Ms. 168 figures for low houses, from a reference site (roads up to 12 m)", "link": "https://infralens.in/dcr/setbacks/hyderabad", "sure": false,
+      "bands": [
+        { "up_to": 100, "front": 1.5, "back": 0, "side1": 0, "side2": 0 },
+        { "up_to": 200, "front": 1.5, "back": 1, "side1": 1, "side2": 1 },
+        { "up_to": 300, "front": 2, "back": 1.5, "side1": 1.5, "side2": 1.5 },
+        { "up_to": 500, "front": 3, "back": 2, "side1": 1.5, "side2": 1.5 },
+        { "up_to": 750, "front": 3, "back": 3, "side1": 2, "side2": 2 },
+        { "up_to": 1000, "front": 3, "back": 3.5, "side1": 2.5, "side2": 2.5 },
+        { "up_to": 2000, "front": 3, "back": 4, "side1": 3, "side2": 3 },
+        { "up_to": null, "front": 3, "back": 5, "side1": 4, "side2": 4 } ] },
+    { "id": "tamil-nadu", "name": "Tamil Nadu", "state": "TN", "cities": [],
+      "source": "Combined Development and Building Rules 2019, for roads up to 9 m, from a builder's guide", "link": "https://www.livehomes.in/blog-details/Building-Setback-Rules-in-Tamil-Nadu-2026-Front,-Side-and-Rear-Setbacks", "sure": false,
+      "by_height": { "front": 1.5, "low": { "back": 0, "side": 1 }, "high": { "back": 1.5, "side": 1.5 }, "narrow": 9 } },
+    { "id": "maharashtra", "name": "Maharashtra", "state": "MH", "cities": [],
+      "source": "Figures for Pune from a comparison of city rules", "link": "https://infralens.in/knowledge/setback-rules-india-hmda-bbmp-mcgm-dda-comparison", "sure": false,
+      "bands": [
+        { "up_to": 100, "front": 1.5, "back": 1.5, "side1": 0, "side2": 0 },
+        { "up_to": 200, "front": 3, "back": 2.5, "side1": 1.5, "side2": 1.5 },
+        { "up_to": 300, "front": 3, "back": 3, "side1": 2.5, "side2": 2.5 },
+        { "up_to": 500, "front": 4.5, "back": 3, "side1": 3, "side2": 3 },
+        { "up_to": null, "front": 6, "back": 4.5, "side1": 4.5, "side2": 4.5 } ] },
+    { "id": "gujarat", "name": "Gujarat", "state": "GJ", "cities": [],
+      "source": "Figures for Ahmedabad from a comparison of city rules", "link": "https://infralens.in/knowledge/setback-rules-india-hmda-bbmp-mcgm-dda-comparison", "sure": false,
+      "bands": [
+        { "up_to": 100, "front": 1.5, "back": 1.5, "side1": 0, "side2": 0 },
+        { "up_to": 200, "front": 3, "back": 1.5, "side1": 1.5, "side2": 1.5 },
+        { "up_to": 300, "front": 4.5, "back": 3, "side1": 2, "side2": 2 },
+        { "up_to": 500, "front": 4.5, "back": 3, "side1": 3, "side2": 3 },
+        { "up_to": null, "front": 6, "back": 4.5, "side1": 4.5, "side2": 4.5 } ] },
+    { "id": "india", "name": "India, general", "state": "", "cities": [],
+      "source": "National Building Code figures from a state-by-state guide; small plots reduced as most cities do", "link": "https://www.studiomatrx.org/guides/setbacks-across-india", "sure": false,
+      "bands": [
+        { "up_to": 60, "front": 0.9, "back": 0, "side1": 0.6, "side2": 0 },
+        { "up_to": 100, "front": 1.5, "back": 0.9, "side1": 0.9, "side2": 0 },
+        { "up_to": 150, "front": 1.5, "back": 1, "side1": 1, "side2": 0 },
+        { "up_to": 250, "front": 3, "back": 1.5, "side1": 1.2, "side2": 1.2 },
+        { "up_to": 500, "front": 3, "back": 3, "side1": 1.5, "side2": 1.5 },
+        { "up_to": 1000, "front": 4.5, "back": 3, "side1": 3, "side2": 3 },
+        { "up_to": null, "front": 6, "back": 3, "side1": 3, "side2": 3 } ] }
+  ]
+}

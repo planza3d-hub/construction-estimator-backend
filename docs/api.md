@@ -99,7 +99,8 @@ Note on enum spellings (serde snake_case): `m7_5, m10 … m40`, `fe500, fe500_d,
   "columns":  [ { "id": "c1", "center": {"x":0,"y":0}, "width": 0.23, "depth": 0.45 } ],
   "staircases": 1,
   "source":   { "kind": "dxf"|"dwg"|"pdf"|"image"|"manual", "file_id": "…", "file_name": "…", "detected_unit": "mm" },
-  "underlay": { "file_id": "…", "metres_per_pixel": 0.01, "origin": {"x":0,"y":0}, "opacity": 0.5 }
+  "underlay": { "file_id": "…", "metres_per_pixel": 0.01, "origin": {"x":0,"y":0}, "opacity": 0.5 },
+  "north":    90   // degrees from the top of the drawing to north, clockwise; left out when not known
 }
 ```
 Plan coordinates: metres, Y axis points **up** (CAD convention) – the editor must flip Y for screen. `position` = distance from wall start to opening centre.
@@ -232,6 +233,17 @@ All under `/marketing`. Changing anything needs `sales`, `estimator` or `admin`;
 | POST · DELETE | `/example` | Sample data |
 
 Addresses for the outside services, without a user token: `/hooks/meta`, `/hooks/google`, `/hooks/google/callback`, `/hooks/sarvam/{id}/{key}` and `/hooks/lead/{key}` (the website form).
+
+## Plan maker (planner service)
+
+All under `/planner`. Lengths in metres, areas in m². `Brief` is in `crates/planner/src/brief.rs`; missing fields get usual values.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/planner/status` | – | `{ words, vastu_note }`; `words` is false without a Claude key |
+| POST | `/planner/rules` | `{ state_code, city, plot_width, plot_depth, floors, facing }` | Usual setbacks for the place, with their source |
+| POST | `/planner/suggest` | `{ brief: Brief, seed?, from? }` | `{ choices, setbacks, usual, sides, buildable, advice, tried, left_out? }`. `from` is the `saved` of a choice: stay close to it. No fit: `choices` is empty and `advice` says what would help |
+| POST | `/planner/read` | `{ brief: Brief, words }` | `{ brief, understood, not_possible }` |
 
 ## Works (works service)
 

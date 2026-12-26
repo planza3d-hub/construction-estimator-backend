@@ -1,12 +1,12 @@
 # Hosting on Railway
 
 Everything is described in [`.railway/railway.ts`](../.railway/railway.ts): one
-PostgreSQL database, the 9 backend services, the web app and a disk for uploads.
+PostgreSQL database, the 10 backend services, the web app and a disk for uploads.
 
 ```
 visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing, marketing, works ── Postgres
                                                                    ├─ projects ── disk "uploaded-files"
-                                                                   └─ cad, estimation, design
+                                                                   └─ cad, estimation, design, planner
 ```
 
 Only `web` has a public address. It passes `/api/v1` on to the gateway, so there
@@ -24,6 +24,7 @@ is no separate API address and no CORS setting.
 | `design` | `backend/Dockerfile` | 8106 | `ANTHROPIC_API_KEY` (typed in on Railway) |
 | `marketing` | `backend/Dockerfile` | 8107 | `DATABASE_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`, `ANTHROPIC_API_KEY` (typed in on Railway) |
 | `works` | `backend/Dockerfile` | 8108 | `DATABASE_URL` |
+| `planner` | `backend/Dockerfile` | 8109 | `ANTHROPIC_API_KEY` (typed in on Railway; only for wishes in words) |
 
 Every backend service also gets `JWT_SECRET`, `INTERNAL_KEY`, `BIND_ADDR`, its
 port and the addresses of the others. Railway makes the secrets itself.
@@ -31,7 +32,7 @@ port and the addresses of the others. Railway makes the secrets itself.
 ## First time
 
 1. **Plan:** Hobby or higher. The trial allows 5 services in a project and the
-   Free plan 3; this needs 11.
+   Free plan 3; this needs 12.
 2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
    read both repositories.
 3. **Tools** (Node 22 or newer), in the backend repository:
@@ -51,8 +52,8 @@ port and the addresses of the others. Railway makes the secrets itself.
 7. **Sign in** with `ADMIN_EMAIL` and the `ADMIN_PASSWORD` shown under the
    `identity` service's Variables. Change it in the app under Settings; the
    variable is only used to create the first admin.
-8. **Reading photos and AI writing (optional):** add `ANTHROPIC_API_KEY` to `design`
-   and to `marketing` > Variables.
+8. **Reading photos and AI writing (optional):** add `ANTHROPIC_API_KEY` to `design`,
+   `marketing` and `planner` > Variables.
 9. **Marketing:** redeploy `marketing` once the public address exists, then connect
    the accounts in the app under Marketing > Setup.
 

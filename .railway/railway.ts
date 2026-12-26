@@ -25,6 +25,7 @@ export default defineRailway(() => {
     PRICING_URL: address("pricing", 8104),
     ESTIMATION_URL: address("estimation", 8105),
     DESIGN_URL: address("design", 8106),
+    PLANNER_URL: address("planner", 8109),
     MARKETING_URL: address("marketing", 8107),
     WORKS_URL: address("works", 8108),
   };
@@ -114,6 +115,12 @@ export default defineRailway(() => {
     healthcheck: "/health",
     env: inner("design-service", 8106, "DESIGN_PORT"),
   });
+  const planner = service("planner", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: inner("planner-service", 8109, "PLANNER_PORT"),
+  });
   const marketing = service("marketing", {
     ...code(),
     ...common,
@@ -148,7 +155,7 @@ export default defineRailway(() => {
 
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
-    variables: { ignore: ["design/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY"] },
-    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works]), group("Data", [db, files])],
+    variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY"] },
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner]), group("Data", [db, files])],
   });
 });
