@@ -10,7 +10,7 @@ use intake::RateSource;
 use pricing::repo::{self, ImportResult, RateRow, RateUpsert, RepoError};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use service_kit::{ApiError, ApiResult, AuthUser, InternalCall, Keys, ServiceClient, WithKeys};
+use service_kit::{Do, ApiError, ApiResult, AuthUser, InternalCall, Keys, ServiceClient, WithKeys};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -79,7 +79,8 @@ fn parse_source(s: Option<&str>) -> ApiResult<RateSource> {
     }
 }
 
-async fn list(State(s): State<App>, _u: AuthUser, Query(q): Query<RatesQ>) -> ApiResult<Json<Vec<RateRow>>> {
+async fn list(State(s): State<App>, u: AuthUser, Query(q): Query<RatesQ>) -> ApiResult<Json<Vec<RateRow>>> {
+    u.require(Do::SeeCost)?;
     let source = parse_source(q.source.as_deref())?;
     Ok(Json(repo::effective_rows(&s.db, &q.state, &q.city, source, today()).await.map_err(err)?))
 }
@@ -89,7 +90,7 @@ async fn materials(_u: AuthUser) -> Json<&'static [pricing::CatalogItem]> {
 }
 
 async fn save(State(s): State<App>, u: AuthUser, Json(items): Json<Vec<RateUpsert>>) -> ApiResult<Json<Vec<RateRow>>> {
-    u.require_edit()?;
+    u.require(Do::Rates)?;
     let first = items.first().ok_or_else(|| ApiError::validation("no rates to save"))?;
     let n = repo::upsert(&s.db, &items, Some(u.id)).await.map_err(err)?;
     audit(&s, u.id, "upsert", json!({ "count": n })).await;
@@ -98,7 +99,7 @@ async fn save(State(s): State<App>, u: AuthUser, Json(items): Json<Vec<RateUpser
 }
 
 async fn import(State(s): State<App>, u: AuthUser, mut mp: Multipart) -> ApiResult<Json<ImportResult>> {
-    u.require_edit()?;
+    u.require(Do::Rates)?;
     let mut csv = None;
     while let Some(f) = mp.next_field().await? {
         if f.name() == Some("file") {
@@ -111,7 +112,8 @@ async fn import(State(s): State<App>, u: AuthUser, mut mp: Multipart) -> ApiResu
     Ok(Json(res))
 }
 
-async fn export(State(s): State<App>, _u: AuthUser, Query(q): Query<RatesQ>) -> ApiResult<Response> {
+async fn export(State(s): State<App>, u: AuthUser, Query(q): Query<RatesQ>) -> ApiResult<Response> {
+    u.require(Do::SeeCost)?;
     let source = parse_source(q.source.as_deref())?;
     let rows = repo::effective_rows(&s.db, &q.state, &q.city, source, today()).await.map_err(err)?;
     Ok(([(header::CONTENT_TYPE, "text/csv; charset=utf-8"), (header::CONTENT_DISPOSITION, "attachment; filename=\"rates.csv\"")], repo::to_csv(&rows)).into_response())

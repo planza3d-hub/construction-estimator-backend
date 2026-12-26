@@ -17,7 +17,7 @@ use claude::Picture;
 use geometry::RoomDesign;
 use serde::Serialize;
 use serde_json::{Value, json};
-use service_kit::{ApiError, ApiResult, AuthUser, Keys, WithKeys};
+use service_kit::{Do, ApiError, ApiResult, AuthUser, Keys, WithKeys};
 
 /// Pictures per question. More adds cost, not detail.
 const MAX_PICTURES: usize = 6;
@@ -130,7 +130,7 @@ fn sent_design(json: &str) -> ApiResult<RoomDesign> {
 
 /// Every question costs money, so only people who may edit can ask.
 async fn read(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Json<Reply>> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     let claude = client(&s)?;
     let f = Form::read(mp).await?;
     let a = claude::read(claude, f.images, &f.room, &f.wish).await?;
@@ -145,7 +145,7 @@ async fn read(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Jso
 
 /// "Make the shelves oak": changes that part and leaves the rest alone.
 async fn revise(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Json<Reply>> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     let claude = client(&s)?;
     let f = Form::read(mp).await?;
     if f.wish.is_empty() {
@@ -162,7 +162,7 @@ async fn revise(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<J
 }
 
 async fn compare(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Json<Reply>> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     let claude = client(&s)?;
     let f = Form::read(mp).await?;
     if f.views.is_empty() || f.images.is_empty() {

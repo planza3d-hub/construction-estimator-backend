@@ -380,6 +380,11 @@ pub async fn get_file(db: &PgPool, id: Uuid) -> Result<FileRecord> {
     })
 }
 
+/// Forget a file; returns where it is stored.
+pub async fn remove_file(db: &PgPool, id: Uuid) -> Result<String> {
+    sqlx::query_scalar("DELETE FROM files WHERE id = $1 RETURNING storage_path").bind(id).fetch_optional(db).await?.ok_or(RepoError::NotFound)
+}
+
 // ───────────────────────────── estimates ────────────────────────────
 
 /// Store an estimate as the next revision of the project.
@@ -464,7 +469,7 @@ pub async fn stats(db: &PgPool) -> Result<Stats> {
 
 pub async fn audit(db: &PgPool, actor: Uuid, action: &str, entity: &str, entity_id: &str, detail: serde_json::Value) {
     let _ = sqlx::query("INSERT INTO audit_log (actor, action, entity, entity_id, detail) VALUES ($1,$2,$3,$4,$5)")
-        .bind(actor)
+        .bind((!actor.is_nil()).then_some(actor)) // nobody signed in: the customer
         .bind(action)
         .bind(entity)
         .bind(entity_id)

@@ -1,5 +1,5 @@
 //! Connection pool and migrations for the services that own tables
-//! (identity, projects, pricing, marketing). Services without data do not link this.
+//! (identity, projects, pricing, marketing, works). Services without data do not link this.
 //!
 //! All of them may start together: PostgreSQL advisory locking inside the
 //! migrator lets one apply the migrations while the others wait.

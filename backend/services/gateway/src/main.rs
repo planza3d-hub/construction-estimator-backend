@@ -34,10 +34,11 @@ enum Service {
     Estimation,
     Design,
     Marketing,
+    Works,
 }
 
 impl Service {
-    const ALL: [Service; 7] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing];
+    const ALL: [Service; 8] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works];
 
     /// Name, environment variable with its URL, default URL.
     fn info(self) -> (&'static str, &'static str, &'static str) {
@@ -49,6 +50,7 @@ impl Service {
             Service::Estimation => ("estimation", "ESTIMATION_URL", "http://127.0.0.1:8105"),
             Service::Design => ("design", "DESIGN_URL", "http://127.0.0.1:8106"),
             Service::Marketing => ("marketing", "MARKETING_URL", "http://127.0.0.1:8107"),
+            Service::Works => ("works", "WORKS_URL", "http://127.0.0.1:8108"),
         }
     }
 }
@@ -62,6 +64,7 @@ fn route(method: &Method, path: &str) -> Option<Service> {
         ["rates", ..] => Service::Pricing,
         ["designs", ..] => Service::Design,
         ["marketing" | "hooks", ..] => Service::Marketing,
+        ["works" | "shared", ..] => Service::Works,
         ["projects", _, "estimates"] if method == Method::POST => Service::Estimation,
         ["estimates", "compare"] | ["estimates", _, "export.xlsx"] => Service::Estimation,
         ["locations" | "intake" | "norms" | "structure" | "estimate", ..] => Service::Estimation,
@@ -77,6 +80,8 @@ struct Gateway {
     logins: limiter::Limiter,
     /// Notices from Meta, Google, Sarvam and websites come without a session.
     hooks: limiter::Limiter,
+    /// Customers open their page with a secret link instead of an account.
+    shared: limiter::Limiter,
     /// Behind a proxy every visitor has the proxy's address; it passes the real one on.
     behind_proxy: bool,
 }
@@ -96,6 +101,7 @@ async fn main() -> anyhow::Result<()> {
         keys,
         logins: limiter::Limiter::new(10, Duration::from_secs(60)),
         hooks: limiter::Limiter::new(600, Duration::from_secs(60)),
+        shared: limiter::Limiter::new(600, Duration::from_secs(60)),
         behind_proxy: env_or("BEHIND_PROXY", "false") == "true",
     });
 
@@ -155,6 +161,11 @@ async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response
     } else if path.starts_with("hooks/") {
         // The marketing service checks the signature or key of each one itself.
         if !gw.hooks.allow(peer) {
+            return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
+        }
+    } else if path.starts_with("shared/") {
+        // The works service checks the key in the link.
+        if !gw.shared.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
         }
     } else {
@@ -257,6 +268,8 @@ mod tests {
             (&g, "dashboard/stats", Projects),
             (&g, "marketing/leads", Marketing),
             (&p, "hooks/meta", Marketing),
+            (&g, "works/projects/1", Works),
+            (&g, "shared/key", Works),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");
         }

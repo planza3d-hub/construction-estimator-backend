@@ -11,7 +11,8 @@ changing the frontend.
                            ├─ pricing     :8104 ── rates
                            ├─ estimation  :8105    (stores nothing)
                            ├─ design      :8106    (stores nothing) ── Claude API
-                           └─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, Sarvam, Claude API
+                           ├─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, Sarvam, Claude API
+                           └─ works       :8108 ── wrk_* tables
 ```
 
 | Service | Does | Calls |
@@ -24,6 +25,7 @@ changing the frontend.
 | `estimation-service` | Requirements reference data, structure preview, BOQ, Excel | projects, pricing |
 | `design-service` | Turns reference photos and the customer's words into a room design, changes it on request, compares the 3D room with the photos | Claude API (only with `ANTHROPIC_API_KEY`) |
 | `marketing-service` | Ads and their results, leads, WhatsApp chats and templates, AI calls, follow-ups | projects (audit), Meta, Google Ads, Sarvam, Claude API |
+| `works-service` | Work after the order: stages, photos, payments, extra work, contractors, quality, the customer page | projects (files, plans for the 3D home, audit) |
 
 ## Rules
 
@@ -31,16 +33,17 @@ changing the frontend.
    ask over HTTP. No foreign keys cross services.
 2. **Public paths** are under `/api/v1` and need the user's token. **Internal
    paths** are under `/internal`, need `INTERNAL_KEY`, and are never routed by
-   the gateway.
+   the gateway. The customer page (`/api/v1/shared/{key}`) is the one part of the
+   app without a user token: the key in its link opens one project.
 3. **Calculation lives in libraries** (`backend/crates`), not in services. A
    service is a thin program that links only the libraries it needs.
 4. **No built-in secrets.** A service will not start without `JWT_SECRET` and
    `INTERNAL_KEY`.
 
-All four database-owning services use one PostgreSQL database today and share
+All five database-owning services use one PostgreSQL database today and share
 `backend/migrations`. Each also accepts its own URL (`PRICING_DATABASE_URL`…).
 To really split one off, give it its own migrations folder first. A service built
-before a new migration refuses to start after it: release all four together.
+before a new migration refuses to start after it: release all five together.
 
 ## Adding a feature
 
@@ -53,7 +56,7 @@ before a new migration refuses to start after it: release all four together.
    logging, errors and token checks come with the kit.
 3. In `services/gateway/src/main.rs` add it to `Service` and its paths to
    `route`, and add the paths to the routing test.
-4. Add it to `scripts/dev.ps1` and `docker-compose.yml`.
+4. Add it to `scripts/dev.ps1`, `docker-compose.yml` and `.railway/railway.ts`.
 
 Likely next ones: photoreal rendering (long jobs, wants its own queue and a
 graphics card) and notifications.
@@ -74,6 +77,28 @@ graphics card) and notifications.
   `SARVAM_URL`, …) to test without real accounts.
 - `example.rs` holds the sample data shown before anything is connected. Samples are
   never called or messaged and leave with the first real lead or campaign.
+
+## Roles
+
+`crates/auth-token` holds the one table of who may do what (`Role::may(Do::…)`).
+A handler starts with `u.require(Do::…)?`; the web app keeps a copy
+(`lib/auth.tsx`) only to hide what would be refused. Roles without `SeeCost`
+(the site engineer) get no money figures at all, also not inside other answers.
+
+## Works
+
+- Sums are worked out on the server; the browser sends quantities and rates.
+- Extra work follows fixed steps: draft, sent, approved or declined, started,
+  done. It cannot start before the approval, and an approved price cannot change.
+- An approval on the customer page also needs the last 4 digits of the customer's
+  phone number. Five wrong tries close it for 15 minutes.
+- A payment is due when its stage is finished or its date has come.
+- Bills are made from measured work that is not billed yet, once. Paid bills
+  cannot be changed or deleted. The app records payments; it moves no money.
+- Photos and papers are stored by the projects service. The customer page can open
+  only files marked as shown.
+- A project with money entered cannot be deleted.
+- `lists.json` holds the ready checklists.
 
 ## Room designs
 

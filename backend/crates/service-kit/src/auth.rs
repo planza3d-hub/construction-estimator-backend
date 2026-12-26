@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use auth_token::Role;
+use auth_token::{Do, Role};
 use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
@@ -42,8 +42,8 @@ pub struct AuthUser {
 }
 
 impl AuthUser {
-    pub fn require_edit(&self) -> Result<(), ApiError> {
-        if self.role.can_edit() { Ok(()) } else { Err(ApiError::forbidden()) }
+    pub fn require(&self, what: Do) -> Result<(), ApiError> {
+        if self.role.may(what) { Ok(()) } else { Err(ApiError::forbidden()) }
     }
     pub fn require_admin(&self) -> Result<(), ApiError> {
         if self.role == Role::Admin { Ok(()) } else { Err(ApiError::forbidden()) }
@@ -96,7 +96,7 @@ mod tests {
         let t = auth_token::issue(id, Role::Viewer, "V", &keys.jwt, 1).unwrap();
         let u = AuthUser::from_token(&keys, &t).unwrap();
         assert_eq!(u.id, id);
-        assert!(u.require_edit().is_err());
+        assert!(u.require(Do::Projects).is_err() && u.require(Do::SeeCost).is_ok());
         assert!(AuthUser::from_token(&keys, "nonsense").is_err());
         assert!(same(b"abc", b"abc") && !same(b"abc", b"abd") && !same(b"", b"a"));
     }

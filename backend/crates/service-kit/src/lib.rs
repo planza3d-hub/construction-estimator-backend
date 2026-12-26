@@ -11,12 +11,15 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use axum::Router;
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{DefaultBodyLimit, Request, State};
+use axum::http::{StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use tower_http::trace::TraceLayer;
 
 pub use auth::{AuthUser, InternalCall, Keys, WithKeys};
-pub use auth_token::Role;
+pub use auth_token::{Do, Role};
 pub use client::ServiceClient;
 pub use error::{ApiError, ApiResult};
 
@@ -49,12 +52,28 @@ pub fn max_upload_bytes() -> anyhow::Result<usize> {
 /// Listens on this machine only unless `BIND_ADDR` says otherwise (containers).
 pub async fn serve(name: &'static str, port_key: &str, default_port: u16, app: Router) -> anyhow::Result<()> {
     let version = env!("CARGO_PKG_VERSION");
+    let limit = max_upload_bytes()? * 2;
     let app = app
         .route("/health", get(move || async move { axum::Json(serde_json::json!({ "status": "ok", "service": name, "version": version })) }))
         // Multipart framing and base64 make bodies larger than the file itself.
-        .layer(DefaultBodyLimit::max(max_upload_bytes()? * 2))
+        .layer(DefaultBodyLimit::max(limit))
+        .layer(middleware::from_fn_with_state(limit, whole_upload))
         .layer(TraceLayer::new_for_http());
     listen(name, &env_or("BIND_ADDR", "127.0.0.1"), port_key, default_port, app).await
+}
+
+/// Take in an upload before anything answers. A refusal sent while the file is
+/// still coming breaks the connection, and the gateway would report the service
+/// as down instead of passing on the reason.
+async fn whole_upload(State(limit): State<usize>, req: Request, next: Next) -> Response {
+    if !req.headers().get(header::CONTENT_TYPE).is_some_and(|v| v.as_bytes().starts_with(b"multipart/")) {
+        return next.run(req).await;
+    }
+    let (parts, body) = req.into_parts();
+    match axum::body::to_bytes(body, limit).await {
+        Ok(all) => next.run(Request::from_parts(parts, all.into())).await,
+        Err(_) => ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "The file is too large.").into_response(),
+    }
 }
 
 pub async fn listen(name: &str, host: &str, port_key: &str, default_port: u16, app: Router) -> anyhow::Result<()> {

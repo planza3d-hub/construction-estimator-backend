@@ -11,7 +11,7 @@ use base64::Engine;
 use geometry::{FloorPlan, PlanSource, Point, SourceKind, Underlay};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use service_kit::{ApiError, ApiResult, AuthUser};
+use service_kit::{ApiError, ApiResult, AuthUser, Do, InternalCall};
 use uuid::Uuid;
 
 use crate::{App, ensure_project, err};
@@ -108,7 +108,7 @@ struct Scan {
 /// `scale` (PDF, the N of 1:N), `part` (only drawing N). The file is stored
 /// only after it has been read successfully.
 pub async fn import_plan(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, mp: Multipart) -> ApiResult<(StatusCode, Json<Value>)> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     ensure_project(&s, id).await?;
     let up = Upload::read(mp).await?;
     let levels = up.levels()?;
@@ -177,7 +177,7 @@ fn underlay(file: Uuid) -> Underlay {
 }
 
 pub async fn underlay_plan(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, mp: Multipart) -> ApiResult<(StatusCode, Json<projects::PlanDoc>)> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     ensure_project(&s, id).await?;
     let up = Upload::read(mp).await?;
     let content_type = match up.extension().as_str() {
@@ -205,7 +205,7 @@ pub async fn underlay_plan(State(s): State<App>, u: AuthUser, Path(id): Path<Uui
 /// Keep a reference picture for a room design. The app sends photos and the
 /// chosen frames of a video, already made smaller.
 pub async fn add_reference(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, mp: Multipart) -> ApiResult<(StatusCode, Json<Value>)> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     ensure_project(&s, id).await?;
     let up = Upload::read(mp).await?;
     let (ext, content_type) = match up.bytes.as_slice() {
@@ -220,6 +220,43 @@ pub async fn add_reference(State(s): State<App>, u: AuthUser, Path(id): Path<Uui
     Ok((StatusCode::CREATED, Json(json!({ "id": file }))))
 }
 
+#[derive(Deserialize)]
+pub struct Kept {
+    by: Uuid,
+    name: String,
+    kind: String,
+}
+
+/// Keep a picture or PDF for another service (site photos, documents).
+pub async fn keep_file(State(s): State<App>, _c: InternalCall, Path(id): Path<Uuid>, Query(q): Query<Kept>, bytes: axum::body::Bytes) -> ApiResult<Json<Value>> {
+    ensure_project(&s, id).await?;
+    let (ext, content_type) = match &bytes[..] {
+        b if b.starts_with(b"%PDF-") => ("pdf", "application/pdf"),
+        b if !looks_like_image(b) => return Err(ApiError::validation("Use a photo (JPG, PNG, WebP) or a PDF")),
+        [0x89, ..] => ("png", "image/png"),
+        [0xFF, ..] => ("jpg", "image/jpeg"),
+        _ => ("webp", "image/webp"),
+    };
+    let st = s.store.put(&bytes, ext).await.map_err(storage_err)?;
+    let recorded = projects::add_file(&s.db, st.id, id, &q.kind, &q.name, content_type, st.size as i64, &st.sha256, &st.relative_path, q.by).await;
+    if let Err(e) = recorded {
+        let _ = s.store.remove(&st.relative_path).await;
+        return Err(err("file")(e));
+    }
+    Ok(Json(json!({ "id": st.id, "content_type": content_type })))
+}
+
+/// Only for services: they have checked who asks.
+pub async fn stored_file(State(s): State<App>, _c: InternalCall, Path(id): Path<Uuid>) -> ApiResult<Response> {
+    send_file(&s, id).await
+}
+
+pub async fn drop_file(State(s): State<App>, _c: InternalCall, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+    let path = projects::remove_file(&s.db, id).await.map_err(err("file"))?;
+    s.store.remove(&path).await.map_err(storage_err)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
 fn looks_like_image(b: &[u8]) -> bool {
     b.starts_with(&[0x89, b'P', b'N', b'G']) || b.starts_with(&[0xFF, 0xD8, 0xFF]) || (b.len() > 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WEBP")
 }
@@ -232,7 +269,16 @@ pub struct FileQ {
 
 pub async fn get_file(State(s): State<App>, headers: HeaderMap, Path(id): Path<Uuid>, Query(q): Query<FileQ>) -> ApiResult<Response> {
     let token = service_kit::auth::bearer(&headers).map(str::to_string).or(q.token).ok_or_else(ApiError::unauthorized)?;
-    AuthUser::from_token(&s.keys, &token)?;
+    let u = AuthUser::from_token(&s.keys, &token)?;
+    // contracts and warranties can hold prices
+    let rec = projects::get_file(&s.db, id).await.map_err(err("file"))?;
+    if rec.kind == "document" {
+        u.require(Do::SeeCost)?;
+    }
+    send_file(&s, id).await
+}
+
+async fn send_file(s: &App, id: Uuid) -> ApiResult<Response> {
     let rec = projects::get_file(&s.db, id).await.map_err(err("file"))?;
     let bytes = s.store.get(&rec.storage_path).await.map_err(storage_err)?;
     let safe_name: String = rec.file_name.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ')).collect();

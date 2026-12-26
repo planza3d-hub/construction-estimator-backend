@@ -11,7 +11,37 @@ use uuid::Uuid;
 pub enum Role {
     Admin,
     Estimator,
+    SiteEngineer,
+    Purchase,
+    Accounts,
+    Sales,
     Viewer,
+}
+
+/// What a role may do. Reading a project's plans is open to every role.
+/// The web app has the same table in `src/lib/auth.tsx`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Do {
+    /// Projects, plans, room designs and estimates.
+    Projects,
+    Rates,
+    /// See estimates, rates, bills and payments.
+    SeeCost,
+    /// Ads, leads and customers.
+    Marketing,
+    SeeMarketing,
+    /// Photos, stages, checklists, defects and measured work.
+    Site,
+    /// Contractors and work orders, and making their bills.
+    Orders,
+    /// Approve and pay contractors' bills.
+    PayBills,
+    /// The customer's payment plan and money received.
+    Payments,
+    /// Extra work and its price.
+    Changes,
+    /// The customer's page and the link to it.
+    Customer,
 }
 
 impl Role {
@@ -19,6 +49,10 @@ impl Role {
         match self {
             Role::Admin => "admin",
             Role::Estimator => "estimator",
+            Role::SiteEngineer => "site_engineer",
+            Role::Purchase => "purchase",
+            Role::Accounts => "accounts",
+            Role::Sales => "sales",
             Role::Viewer => "viewer",
         }
     }
@@ -26,13 +60,26 @@ impl Role {
         match s {
             "admin" => Some(Role::Admin),
             "estimator" => Some(Role::Estimator),
+            "site_engineer" => Some(Role::SiteEngineer),
+            "purchase" => Some(Role::Purchase),
+            "accounts" => Some(Role::Accounts),
+            "sales" => Some(Role::Sales),
             "viewer" => Some(Role::Viewer),
             _ => None,
         }
     }
-    /// Can create / change projects, plans, estimates and rates.
-    pub fn can_edit(self) -> bool {
-        matches!(self, Role::Admin | Role::Estimator)
+    pub fn may(self, what: Do) -> bool {
+        use Do::*;
+        match self {
+            Role::Admin => true,
+            // everything but approving and paying bills
+            Role::Estimator => what != PayBills,
+            Role::SiteEngineer => what == Site,
+            Role::Purchase => matches!(what, Rates | SeeCost | Orders),
+            Role::Accounts => matches!(what, SeeCost | PayBills | Payments),
+            Role::Sales => matches!(what, SeeCost | Marketing | SeeMarketing | Changes | Customer),
+            Role::Viewer => matches!(what, SeeCost | SeeMarketing),
+        }
     }
 }
 

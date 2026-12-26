@@ -14,7 +14,7 @@ use projects::{EstimateSummary, PlanDoc, Project, ProjectSummary, RepoError};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use service_kit::{ApiError, ApiResult, AuthUser, InternalCall, Keys, ServiceClient, WithKeys, env_or};
+use service_kit::{Do, ApiError, ApiResult, AuthUser, InternalCall, Keys, ServiceClient, WithKeys, env_or};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -23,6 +23,7 @@ pub struct App {
     pub keys: Keys,
     pub store: storage::LocalStore,
     pub cad: ServiceClient,
+    pub works: ServiceClient,
 }
 
 impl WithKeys for App {
@@ -38,6 +39,7 @@ async fn main() -> anyhow::Result<()> {
         db: database::connect("projects", 10).await?,
         store: storage::LocalStore::new(env_or("STORAGE_DIR", "./data/files"), service_kit::max_upload_bytes()?),
         cad: ServiceClient::new("CAD", "CAD_URL", "http://127.0.0.1:8103", &keys)?,
+        works: ServiceClient::new("works", "WORKS_URL", "http://127.0.0.1:8108", &keys)?,
         keys,
     };
     let routes = Router::new()
@@ -56,6 +58,9 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/files/{id}", get(files::get_file))
         .route("/internal/projects/{id}/estimates", post(save_estimate))
         .route("/internal/estimates/{id}", get(stored_estimate))
+        .route("/internal/projects/{id}/home", get(home))
+        .route("/internal/projects/{id}/files", post(files::keep_file))
+        .route("/internal/files/{id}", get(files::stored_file).delete(files::drop_file))
         .route("/internal/audit", post(record_audit))
         .with_state(app);
     service_kit::serve("projects", "PROJECTS_PORT", 8102, routes).await
@@ -80,12 +85,20 @@ pub async fn ensure_project(s: &App, id: Uuid) -> ApiResult<()> {
 
 // ── projects ──
 
-async fn stats(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<projects::Stats>> {
+async fn stats(State(s): State<App>, u: AuthUser) -> ApiResult<Json<projects::Stats>> {
+    u.require(Do::SeeCost)?;
     Ok(Json(projects::stats(&s.db).await.map_err(err("statistics"))?))
 }
 
-async fn list(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Vec<ProjectSummary>>> {
-    Ok(Json(projects::list(&s.db).await.map_err(err("project"))?))
+/// Roles that may not see costs get the projects without their totals.
+async fn list(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Vec<ProjectSummary>>> {
+    let mut all = projects::list(&s.db).await.map_err(err("project"))?;
+    if !u.role.may(Do::SeeCost) {
+        for p in &mut all {
+            (p.latest_total, p.latest_cost_per_sqft) = (None, None);
+        }
+    }
+    Ok(Json(all))
 }
 
 #[derive(Deserialize)]
@@ -96,19 +109,23 @@ struct NewProject {
 }
 
 async fn create(State(s): State<App>, u: AuthUser, Json(b): Json<NewProject>) -> ApiResult<(StatusCode, Json<Project>)> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     let p = projects::create(&s.db, &b.name, b.client_name.as_deref(), &b.intake.unwrap_or_default(), u.id).await.map_err(err("project"))?;
     projects::audit(&s.db, u.id, "create", "project", &p.id.to_string(), json!({ "name": p.name })).await;
     Ok((StatusCode::CREATED, Json(p)))
 }
 
-async fn read(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Project>> {
-    Ok(Json(projects::get(&s.db, id).await.map_err(err("project"))?))
+async fn read(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Project>> {
+    let mut p = projects::get(&s.db, id).await.map_err(err("project"))?;
+    if !u.role.may(Do::SeeCost) {
+        p.latest_estimate = None;
+    }
+    Ok(Json(p))
 }
 
 /// PATCH with `{ name?, client_name?, status? }`; `client_name: null` clears it.
 async fn update(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Value>) -> ApiResult<Json<Project>> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     let obj = b.as_object().ok_or_else(|| ApiError::bad_request("expected a JSON object"))?;
     let name = obj.get("name").and_then(Value::as_str);
     let client = obj.get("client_name").map(|v| v.as_str());
@@ -119,7 +136,10 @@ async fn update(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b)
 }
 
 async fn remove(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
+    ensure_project(&s, id).await?;
+    // Refused while there is money received or paid for this project.
+    s.works.post::<Value>(&format!("/internal/projects/{id}/forget"), &json!({})).await?;
     let stored = projects::delete(&s.db, id).await.map_err(err("project"))?;
     for path in &stored {
         if let Err(e) = s.store.remove(path).await {
@@ -133,7 +153,7 @@ async fn remove(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiR
 /// Saves the answers even when they have issues (the wizard autosaves
 /// drafts) and returns the issues. Only calculating an estimate is blocked.
 async fn save_intake(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<ProjectIntake>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     let plans = projects::plans(&s.db, id).await.map_err(err("project"))?;
     let issues = intake::validate(&b, &plans);
     let p = projects::set_intake(&s.db, id, &b).await.map_err(err("project"))?;
@@ -148,7 +168,7 @@ async fn plans(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> ApiR
 }
 
 async fn add_plan(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(mut plan): Json<FloorPlan>) -> ApiResult<(StatusCode, Json<PlanDoc>)> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     ensure_project(&s, id).await?;
     if plan.source.is_none() {
         plan.source = Some(PlanSource { kind: SourceKind::Manual, file_id: None, file_name: None, detected_unit: None });
@@ -169,12 +189,12 @@ async fn update_plan(
     Query(base): Query<Base>,
     Json(plan): Json<FloorPlan>,
 ) -> ApiResult<Json<PlanDoc>> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     Ok(Json(projects::update_plan(&s.db, id, plan_id, plan, base.version.as_deref()).await.map_err(err("plan"))?))
 }
 
 async fn delete_plan(State(s): State<App>, u: AuthUser, Path((id, plan_id)): Path<(Uuid, Uuid)>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     projects::delete_plan(&s.db, id, plan_id).await.map_err(err("plan"))?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -185,20 +205,22 @@ struct Order {
 }
 
 async fn order_plans(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Order>) -> ApiResult<Json<Vec<PlanDoc>>> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     ensure_project(&s, id).await?;
     Ok(Json(projects::reorder_plans(&s.db, id, &b.plan_ids).await.map_err(err("plan"))?))
 }
 
 // ── estimate revisions ──
 
-async fn estimates(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Vec<EstimateSummary>>> {
+async fn estimates(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Vec<EstimateSummary>>> {
+    u.require(Do::SeeCost)?;
     ensure_project(&s, id).await?;
     Ok(Json(projects::estimates(&s.db, id).await.map_err(err("estimate"))?))
 }
 
 /// The stored result with its revision details on top.
-async fn estimate(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+async fn estimate(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeCost)?;
     let (sum, mut result, _) = projects::estimate(&s.db, id).await.map_err(err("estimate"))?;
     if let Some(o) = result.as_object_mut() {
         o.insert("id".into(), json!(sum.id));
@@ -230,6 +252,23 @@ async fn save_estimate(State(s): State<App>, _c: InternalCall, Path(id): Path<Uu
 async fn stored_estimate(State(s): State<App>, _c: InternalCall, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
     let (summary, result, basis) = projects::estimate(&s.db, id).await.map_err(err("estimate"))?;
     Ok(Json(json!({ "summary": summary, "result": result, "basis": basis })))
+}
+
+/// What the works service shows the customer: the plans without the drawings
+/// they were read from, and the answers that shape the 3D model. No costs.
+async fn home(State(s): State<App>, _c: InternalCall, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+    let p = projects::get(&s.db, id).await.map_err(err("project"))?;
+    let mut plans = serde_json::to_value(projects::plans(&s.db, id).await.map_err(err("plan"))?).map_err(ApiError::internal)?;
+    for plan in plans.as_array_mut().into_iter().flatten().filter_map(Value::as_object_mut) {
+        plan.remove("underlay");
+        plan.remove("source");
+        for d in plan.get_mut("designs").and_then(Value::as_array_mut).into_iter().flatten() {
+            d["references"] = json!([]);
+        }
+    }
+    let intake = serde_json::to_value(&p.intake).map_err(ApiError::internal)?;
+    let intake = json!({ "building": intake["building"], "structure": intake["structure"], "finishes": intake["finishes"] });
+    Ok(Json(json!({ "name": p.name, "client_name": p.client_name, "city": p.intake.location.city, "intake": intake, "plans": plans })))
 }
 
 // ── audit ──

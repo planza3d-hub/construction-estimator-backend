@@ -26,6 +26,7 @@ export default defineRailway(() => {
     ESTIMATION_URL: address("estimation", 8105),
     DESIGN_URL: address("design", 8106),
     MARKETING_URL: address("marketing", 8107),
+    WORKS_URL: address("works", 8108),
   };
   const common = {
     replicas: { [REGION]: 1 },
@@ -125,6 +126,12 @@ export default defineRailway(() => {
       CORS_ORIGINS: "https://${{web.RAILWAY_PUBLIC_DOMAIN}}",
     },
   });
+  const works = service("works", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: { ...inner("works-service", 8108, "WORKS_PORT"), DATABASE_URL },
+  });
   // The only part visitors reach. It passes /api/v1 on to the gateway.
   const web = service("web", {
     ...common,
@@ -142,6 +149,6 @@ export default defineRailway(() => {
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
     variables: { ignore: ["design/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY"] },
-    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing]), group("Data", [db, files])],
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works]), group("Data", [db, files])],
   });
 });

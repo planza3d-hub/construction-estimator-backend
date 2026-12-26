@@ -1,0 +1,19 @@
+[package]
+name = "works-service"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+service-kit.workspace = true
+database.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rust_decimal.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+axum.workspace = true
+anyhow.workspace = true
+tracing.workspace = true

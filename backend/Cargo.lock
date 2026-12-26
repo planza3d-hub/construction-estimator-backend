@@ -4258,6 +4258,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "works-service"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "database",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "service-kit",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

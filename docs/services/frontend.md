@@ -55,10 +55,14 @@ src/
       plans/page.tsx         plans list, import/underlay/blank
       plans/[planId]/page.tsx  full-height CAD editor
       estimate/page.tsx      estimate workspace (?rev=<estimate_id>)
+      progress/ payments/ changes/ contractors/ quality/ customer/  the work after the order
       estimate/compare/page.tsx  revision compare (?a=&b=)
     (app)/rates/page.tsx     rates admin grid
     (app)/norms/page.tsx     read-only norms book
     (app)/marketing/         overview, leads, ads, calls, whatsapp, templates, setup
+    (app)/sites/page.tsx     every running site
+    customer/[key]/page.tsx  the customer's page, no sign-in
+    report/                  papers to print: BOQ, work order and bill, handover
     (app)/settings/page.tsx  profile, theme, API status, users (admin)
   components/
     ui/        primitives: button, input, select, combobox, dialog, sheet, tabs, table, accordion, …
@@ -71,6 +75,7 @@ src/
     editor/    SVG plan editor (reducer, viewport, interactions, layers, panels)
     estimate/  KPIs, cost composition, breakdown chart, material table, BOQ, derivation sheet, compare
     marketing/ lead board and panel, chats, calls, ads, templates, setup
+    works/     pages of a site, customer page, papers
     rates/ norms/ settings/ auth/
   hooks/
     queries.ts       react-query hooks for every resource
@@ -82,6 +87,7 @@ src/
     auth.tsx         AuthProvider / useAuth
     format.ts        ₹ Indian formatting (₹12,34,567 · ₹1.23 Cr · ₹45.6 L), units, m²↔sqft, dates
     geometry.ts      pure plan geometry (wall polygons, snapping, areas, hit tests)
+    works/           types, calls, hooks and words of the site pages
     intake.ts        blank intake, zod schema, field labels, issue→field/step mapping
     utils.ts         cn(), APP_NAME, ids, humanize, downloadBlob
 ```

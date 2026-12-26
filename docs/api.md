@@ -1,6 +1,6 @@
 # API Contract – v1
 
-Base URL: `http://localhost:8080/api/v1` (the gateway; see [architecture.md](architecture.md) for the services behind it) · JSON everywhere (snake_case) · Auth: `Authorization: Bearer <jwt>` on every route except `/auth/login`, `/health` and `/hooks/…`.
+Base URL: `http://localhost:8080/api/v1` (the gateway; see [architecture.md](architecture.md) for the services behind it) · JSON everywhere (snake_case) · Auth: `Authorization: Bearer <jwt>` on every route except `/auth/login`, `/health`, `/hooks/…` and `/shared/…`.
 
 Errors: HTTP 4xx/5xx with body `{ "error": { "code": "string", "message": "string", "details": any|null } }`.
 
@@ -19,7 +19,7 @@ Lengths are **metres**, areas **m²**, volumes **m³**, money is a **string deci
 | PATCH | `/users/{id}` (admin) | `{ role?, active?, password? }` | `User` |
 | PUT | `/auth/password` | `{ current, new }` | 204 |
 
-`User = { id, email, name, role: "admin" | "estimator" | "viewer", active: bool, created_at }`
+`User = { id, email, name, role: "admin" | "estimator" | "site_engineer" | "purchase" | "accounts" | "sales" | "viewer", active: bool, created_at }`
 
 Development seed user: `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `backend/.env` (change on first deploy).
 
@@ -208,7 +208,7 @@ Work heads (ordered): `earthwork, foundation, rcc_frame, masonry, plaster, floor
 
 ## Marketing (marketing service)
 
-All under `/marketing`. Changing anything needs `estimator` or `admin`; settings and connections need `admin`.
+All under `/marketing`. Changing anything needs `sales`, `estimator` or `admin`; settings and connections need `admin`.
 
 | Method | Path | Does |
 |---|---|---|
@@ -232,6 +232,46 @@ All under `/marketing`. Changing anything needs `estimator` or `admin`; settings
 | POST · DELETE | `/example` | Sample data |
 
 Addresses for the outside services, without a user token: `/hooks/meta`, `/hooks/google`, `/hooks/google/callback`, `/hooks/sarvam/{id}/{key}` and `/hooks/lead/{key}` (the website form).
+
+## Works (works service)
+
+All under `/works`. `P` is `/works/projects/{id}`. Roles: see `crates/auth-token`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/works/sites` | Every running site with what needs attention |
+| GET · POST · PATCH | `P` | Site and stages · start it · customer, company and page settings |
+| POST | `P/link` | New customer link; the old one stops working |
+| PUT · PATCH | `P/stages` · `/works/stages/{id}` | Save the list · progress in percent |
+| GET · POST | `P/photos`, `P/documents` | List · upload (multipart `file`, `shown`, and `note`, `stage_id`, `taken_on` or `kind`, `title`) |
+| PATCH · DELETE | `/works/photos/{id}`, `/works/documents/{id}` | Change · delete |
+| GET · POST | `P/payments` | Plan, receipts and sums · add one |
+| POST | `P/payments/plan` | Spread the agreed price over the stages |
+| PATCH · DELETE | `/works/payments/{id}` | Change · delete |
+| POST · DELETE | `P/receipts` · `/works/receipts/{id}` | Money that came in |
+| GET · POST | `P/changes` | Extra work |
+| PUT · DELETE | `/works/changes/{id}` | Only drafts |
+| POST | `/works/changes/{id}/{step}` | `send`, `back`, `approve`, `decline`, `start`, `done` |
+| GET · POST · PUT | `/works/parties`, `/works/parties/{id}` | Contractors |
+| GET · POST | `P/orders` | Work orders |
+| GET · PUT · DELETE | `/works/orders/{id}` | One with items, measurements and bills |
+| POST | `/works/orders/{id}/status` · `/bills` · `/retention` | Close or open · bill the new work · pay out what was held |
+| POST · DELETE | `/works/items/{id}/measures` · `/works/measures/{id}` | Measured work |
+| POST · DELETE | `/works/bills/{id}/{step}` · `/works/bills/{id}` | `approve`, `pay` · delete one not approved |
+| GET | `/works/lists` | Ready checklists |
+| GET · POST · PATCH · DELETE | `P/checks` · `/works/checks/{id}` | Checks; finishing one turns its points to fix into defects |
+| GET · POST · PATCH · DELETE | `P/defects` · `/works/defects/{id}` | Defects |
+| POST | `/works/defects/{id}/photo` | Photo `before` or `after` |
+
+The customer page, without a user token. The key comes from the link:
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/shared/{key}` | Everything on the page (`?look=true` does not count as a visit) |
+| GET | `/shared/{key}/home` | Plans for the 3D view |
+| GET | `/shared/{key}/files/{file}` | A file that is on the page |
+| POST | `/shared/{key}/changes/{id}` | `{ approve, name, code, note }` |
+| POST | `/shared/{key}/defects` | `{ title, place }` |
 
 ## Warnings added in December 2026
 

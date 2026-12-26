@@ -26,7 +26,7 @@ use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use service_kit::{ApiError, ApiResult, AuthUser, Keys, ServiceClient, WithKeys, env_or};
+use service_kit::{Do, ApiError, ApiResult, AuthUser, Keys, ServiceClient, WithKeys, env_or};
 use uuid::Uuid;
 
 use crate::accounts::{Account, load, ready};
@@ -201,7 +201,8 @@ async fn figures(s: &App, days: i32) -> ApiResult<Value> {
     .map_err(wrong)
 }
 
-async fn overview(State(s): State<App>, _u: AuthUser, Query(q): Query<Period>) -> ApiResult<Json<Value>> {
+async fn overview(State(s): State<App>, u: AuthUser, Query(q): Query<Period>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let mut v = figures(&s, q.days()).await?;
     let extra: Value = sqlx::query_scalar(
         "SELECT jsonb_build_object( \
@@ -233,7 +234,7 @@ fn writer(s: &App) -> ApiResult<&Client> {
 }
 
 async fn advice(State(s): State<App>, u: AuthUser, Query(q): Query<Period>) -> ApiResult<Json<claude::Advice>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let c = writer(&s)?;
     // figures only: no names, numbers or messages of customers
     let mut v = figures(&s, q.days()).await?;
@@ -266,7 +267,8 @@ async fn campaign_rows(s: &App, days: i32) -> ApiResult<Value> {
     .map_err(wrong)
 }
 
-async fn campaigns(State(s): State<App>, _u: AuthUser, Query(q): Query<Period>) -> ApiResult<Json<Value>> {
+async fn campaigns(State(s): State<App>, u: AuthUser, Query(q): Query<Period>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     Ok(Json(campaign_rows(&s, q.days()).await?))
 }
 
@@ -277,7 +279,7 @@ struct Switch {
 
 /// Pauses or starts the campaign in the real ad account.
 async fn switch_campaign(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Switch>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let row: Option<(String, String, bool)> = sqlx::query_as("SELECT source, external_id, sample FROM mkt_campaigns WHERE id = $1").bind(id).fetch_optional(&s.db).await.map_err(wrong)?;
     let (source, external, sample) = row.ok_or_else(|| ApiError::not_found("campaign"))?;
     if !sample {
@@ -296,7 +298,8 @@ async fn switch_campaign(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>
 
 // ── leads ──
 
-async fn leads(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Vec<Value>>> {
+async fn leads(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Vec<Value>>> {
+    u.require(Do::SeeMarketing)?;
     Ok(Json(store::leads(&s.db, None).await.map_err(wrong)?))
 }
 
@@ -304,7 +307,8 @@ async fn one_lead(s: &App, id: Uuid) -> ApiResult<Value> {
     store::leads(&s.db, Some(id)).await.map_err(wrong)?.pop().ok_or_else(|| ApiError::not_found("lead"))
 }
 
-async fn lead(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+async fn lead(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let mut v = one_lead(&s, id).await?;
     let more: Value = sqlx::query_scalar(
         "SELECT jsonb_build_object( \
@@ -387,13 +391,13 @@ async fn file_lead(s: &App, b: &NewLead, fallback: &str, set: &Settings) -> Resu
 }
 
 async fn add_lead(State(s): State<App>, u: AuthUser, Json(b): Json<NewLead>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let r = file_lead(&s, &b, "manual", &settings(&s).await?).await.map_err(ApiError::validation)?;
     Ok(Json(json!({ "id": r.lead, "new": r.new })))
 }
 
 async fn import_leads(State(s): State<App>, u: AuthUser, Json(rows): Json<Vec<NewLead>>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     if rows.is_empty() || rows.len() > 5000 {
         return Err(ApiError::validation("A list can have 1 to 5000 people."));
     }
@@ -412,7 +416,7 @@ async fn import_leads(State(s): State<App>, u: AuthUser, Json(rows): Json<Vec<Ne
 
 /// Present and null empties a field; a missing one stays as it is.
 async fn change_lead(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Value>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let old = one_lead(&s, id).await?;
     let text = |k: &str, max: usize| -> ApiResult<Option<String>> {
         match &b[k] {
@@ -487,7 +491,7 @@ async fn change_lead(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Js
 
 /// For good, with chats and calls: people may ask for that.
 async fn delete_lead(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let n = sqlx::query("DELETE FROM mkt_leads WHERE id = $1").bind(id).execute(&s.db).await.map_err(wrong)?.rows_affected();
     if n == 0 {
         return Err(ApiError::not_found("lead"));
@@ -505,7 +509,7 @@ struct Note {
 }
 
 async fn add_note(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Note>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let text = b.text.trim();
     if text.is_empty() || text.chars().count() > 4000 {
         return Err(ApiError::validation("Write a note of up to 4000 characters."));
@@ -520,7 +524,7 @@ async fn add_note(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(
 }
 
 async fn mark_read(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     sqlx::query("UPDATE mkt_leads SET read_at = now() WHERE id = $1").bind(id).execute(&s.db).await.map_err(wrong)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -536,7 +540,7 @@ struct Outgoing {
 }
 
 async fn send_message(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Outgoing>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let c = store::contact(&s.db, id).await.map_err(wrong)?.ok_or_else(|| ApiError::not_found("lead"))?;
     let set = settings(&s).await?;
     // a person sends this one, so the age of the enquiry is theirs to judge
@@ -567,7 +571,8 @@ async fn send_message(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, J
 
 /// Any template with this lead's details filled in, to copy or to open in the
 /// user's own WhatsApp or mail program. Missing details stay visible.
-async fn filled_text(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Outgoing>) -> ApiResult<Json<Value>> {
+async fn filled_text(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<Outgoing>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let row: Option<(String, Option<String>)> = sqlx::query_as("SELECT body, subject FROM mkt_templates WHERE id = $1").bind(b.template).fetch_optional(&s.db).await.map_err(wrong)?;
     let (body, subject) = row.ok_or_else(|| ApiError::not_found("template"))?;
     let (lead, set) = (one_lead(&s, id).await?, settings(&s).await?);
@@ -597,7 +602,7 @@ fn about_company(set: &Settings) -> String {
 }
 
 async fn suggest_reply(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<claude::Reply>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let c = writer(&s)?;
     let l = one_lead(&s, id).await?;
     let chat: Vec<(bool, String)> = sqlx::query_as("SELECT incoming, text FROM (SELECT incoming, text, created_at FROM mkt_messages WHERE lead_id = $1 ORDER BY created_at DESC LIMIT 20) x ORDER BY created_at").bind(id).fetch_all(&s.db).await.map_err(wrong)?;
@@ -610,7 +615,8 @@ async fn suggest_reply(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) 
     Ok(Json(claude::reply(c, &about_company(&settings(&s).await?), &about, &chat).await?))
 }
 
-async fn chats(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>> {
+async fn chats(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let v: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(x ORDER BY x->>'at' DESC), '[]') FROM (SELECT jsonb_build_object('id', l.id, 'name', l.name, 'phone', l.phone, 'stage', l.stage, 'last_reply_at', l.last_reply_at, \
            'text', m.text, 'incoming', m.incoming, 'status', m.status, 'at', m.created_at, \
@@ -637,7 +643,7 @@ struct Broadcast {
 
 /// One template to many leads. Whoever may not be written to is left out.
 async fn broadcast(State(s): State<App>, u: AuthUser, Json(b): Json<Broadcast>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     if b.leads.is_empty() || b.leads.len() > 2000 {
         return Err(ApiError::validation("Choose 1 to 2000 people."));
     }
@@ -681,7 +687,8 @@ async fn broadcast(State(s): State<App>, u: AuthUser, Json(b): Json<Broadcast>) 
     Ok(Json(json!({ "send": sent, "skipped": left, "problem": problem })))
 }
 
-async fn broadcasts(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>> {
+async fn broadcasts(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let v: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(x ORDER BY x->>'created_at' DESC), '[]') FROM (SELECT to_jsonb(b) || jsonb_build_object('template', t.title, 'total', count(m.id), \
           'sent', count(m.id) FILTER (WHERE m.status IN ('sent', 'delivered', 'read')), 'delivered', count(m.id) FILTER (WHERE m.status IN ('delivered', 'read')), \
@@ -697,7 +704,8 @@ async fn broadcasts(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>
 
 // ── calls ──
 
-async fn calls(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>> {
+async fn calls(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let v: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(x), '[]') FROM (SELECT to_jsonb(c) - 'hook_key' - 'transcript' || jsonb_build_object('name', l.name, 'phone', l.phone, 'requirement', l.requirement, 'language', l.language) AS x \
          FROM mkt_calls c JOIN mkt_leads l ON l.id = c.lead_id ORDER BY (c.status IN ('queued', 'dialing')) DESC, c.created_at DESC LIMIT 500) y",
@@ -708,7 +716,8 @@ async fn calls(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>> {
     Ok(Json(v))
 }
 
-async fn call(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+async fn call(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let v: Option<Value> = sqlx::query_scalar("SELECT to_jsonb(c) - 'hook_key' || jsonb_build_object('name', l.name, 'phone', l.phone, 'sample', l.sample) FROM mkt_calls c JOIN mkt_leads l ON l.id = c.lead_id WHERE c.id = $1").bind(id).fetch_optional(&s.db).await.map_err(wrong)?;
     v.map(Json).ok_or_else(|| ApiError::not_found("call"))
 }
@@ -722,7 +731,7 @@ struct CallAsk {
 }
 
 async fn call_leads(State(s): State<App>, u: AuthUser, Json(b): Json<CallAsk>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     if b.leads.is_empty() || b.leads.len() > 500 {
         return Err(ApiError::validation("Choose 1 to 500 people."));
     }
@@ -763,13 +772,13 @@ async fn call_leads(State(s): State<App>, u: AuthUser, Json(b): Json<CallAsk>) -
 }
 
 async fn stop_call(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     if work::cancel_call(&s, id, &format!("Cancelled by {}", u.name)).await.map_err(wrong)? { Ok(StatusCode::NO_CONTENT) } else { Err(ApiError::validation("This call has already started.")) }
 }
 
 /// A person reads the talk and says how it ended, or corrects the assistant.
 async fn call_result(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<claude::CallNotes>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM mkt_calls WHERE id = $1 AND status = 'connected')").bind(id).fetch_one(&s.db).await.map_err(wrong)?;
     if !ok {
         return Err(ApiError::validation("Only a finished talk can have a result."));
@@ -778,7 +787,8 @@ async fn call_result(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Js
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn recording(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Response> {
+async fn recording(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Response> {
+    u.require(Do::SeeMarketing)?;
     let talk: Option<Option<String>> = sqlx::query_scalar("SELECT interaction_id FROM mkt_calls WHERE id = $1").bind(id).fetch_optional(&s.db).await.map_err(wrong)?;
     let talk = talk.flatten().filter(|t| t.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_/".contains(&b))).ok_or_else(|| ApiError::not_found("recording"))?;
     let a = ready(&s, "sarvam").await.ok_or_else(|| ApiError::validation("Sarvam is not connected."))?;
@@ -787,7 +797,8 @@ async fn recording(State(s): State<App>, _u: AuthUser, Path(id): Path<Uuid>) -> 
 }
 
 /// What to paste into the agent at Sarvam, with the names of the values each call brings.
-async fn assistant(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>> {
+async fn assistant(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let set = settings(&s).await?;
     let mut variables: Vec<String> = work::call_variables(&json!({}), "", "", &set).as_object().into_iter().flatten().map(|(k, _)| k.clone()).collect();
     variables.sort();
@@ -801,7 +812,8 @@ async fn assistant(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>>
 
 // ── templates ──
 
-async fn templates(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Value>> {
+async fn templates(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeMarketing)?;
     let rows: Value = sqlx::query_scalar("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.channel, t.moment, t.title, t.language), '[]') FROM mkt_templates t WHERE status <> 'HIDDEN'").fetch_one(&s.db).await.map_err(wrong)?;
     let fields: Vec<Value> = rules::FIELDS.iter().map(|(k, e)| json!({ "name": k, "example": e })).collect();
     Ok(Json(json!({ "templates": rows, "fields": fields })))
@@ -828,7 +840,7 @@ struct Template {
 }
 
 async fn save_template(State(s): State<App>, u: AuthUser, Json(b): Json<Template>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     if !["whatsapp", "ad", "post", "video", "email", "sms", "call"].contains(&b.channel.as_str()) {
         return Err(ApiError::validation("unknown kind of text"));
     }
@@ -886,7 +898,7 @@ async fn save_template(State(s): State<App>, u: AuthUser, Json(b): Json<Template
 
 /// Hidden, not erased: a ready-made text would otherwise come back at the next start.
 async fn delete_template(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let set = settings(&s).await?;
     let used = [(set.auto_welcome, set.welcome_template), (set.auto_missed, set.missed_template), (set.auto_visit, set.visit_template)].contains(&(true, Some(id))) || set.auto_sequence && set.sequence.iter().any(|x| x.template == Some(id));
     if used {
@@ -897,7 +909,7 @@ async fn delete_template(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>
 }
 
 async fn submit_template(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let a = ready(&s, "whatsapp").await.ok_or_else(|| ApiError::validation("Connect WhatsApp under Set up first. Then WhatsApp can check this template."))?;
     let t: Value = sqlx::query_scalar("SELECT to_jsonb(t) FROM mkt_templates t WHERE id = $1 AND channel = 'whatsapp' AND status IN ('DRAFT', 'REJECTED')").bind(id).fetch_optional(&s.db).await.map_err(wrong)?.ok_or_else(|| ApiError::validation("This template was already sent to WhatsApp."))?;
     let get = |k: &str| t[k].as_str().unwrap_or("");
@@ -932,7 +944,7 @@ struct Wish {
 }
 
 async fn write(State(s): State<App>, u: AuthUser, Json(b): Json<Wish>) -> ApiResult<Json<claude::Drafts>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let c = writer(&s)?;
     if b.about.trim().is_empty() && b.base.trim().is_empty() {
         return Err(ApiError::validation("Say in a few words what the text is for."));
@@ -953,7 +965,8 @@ async fn write(State(s): State<App>, u: AuthUser, Json(b): Json<Wish>) -> ApiRes
 
 // ── set up ──
 
-async fn get_settings(State(s): State<App>, _u: AuthUser) -> ApiResult<Json<Settings>> {
+async fn get_settings(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Settings>> {
+    u.require(Do::SeeMarketing)?;
     Ok(Json(settings(&s).await?))
 }
 
@@ -1073,7 +1086,7 @@ async fn disconnect(State(s): State<App>, u: AuthUser, Path(provider): Path<Stri
 
 /// "Refresh now".
 async fn sync(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let (mut new, mut problems, mut asked) = (0, vec![], 0);
     for p in ["meta", "google"] {
         if load(&s, p).await.map_err(wrong)?.is_none_or(|a| a.status == "pending") {
@@ -1094,7 +1107,7 @@ async fn sync(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>> {
 }
 
 async fn load_example(State(s): State<App>, u: AuthUser) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     let real: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM mkt_leads WHERE NOT sample) OR EXISTS (SELECT 1 FROM mkt_campaigns WHERE NOT sample)").fetch_one(&s.db).await.map_err(wrong)?;
     if real {
         return Err(ApiError::validation("You already have your own data here, so the example is not mixed in."));
@@ -1105,7 +1118,7 @@ async fn load_example(State(s): State<App>, u: AuthUser) -> ApiResult<StatusCode
 }
 
 async fn remove_example(State(s): State<App>, u: AuthUser) -> ApiResult<StatusCode> {
-    u.require_edit()?;
+    u.require(Do::Marketing)?;
     store::drop_example(&s.db).await.map_err(wrong)?;
     Ok(StatusCode::NO_CONTENT)
 }

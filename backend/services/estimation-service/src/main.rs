@@ -19,7 +19,7 @@ use pricing::RateBook;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use service_kit::{ApiError, ApiResult, AuthUser, Keys, ServiceClient, WithKeys};
+use service_kit::{Do, ApiError, ApiResult, AuthUser, Keys, ServiceClient, WithKeys};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -125,7 +125,7 @@ struct CreateBody {
 
 /// Calculate from the saved requirements and plans, and save a new revision.
 async fn create(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, body: Option<Json<CreateBody>>) -> ApiResult<(StatusCode, Json<Value>)> {
-    u.require_edit()?;
+    u.require(Do::Projects)?;
     let plans_path = format!("/api/v1/projects/{id}/plans");
     let (project, plans) = tokio::try_join!(s.project(&u, id), s.projects.get_as::<Vec<FloorPlan>>(&u.token, &plans_path))?;
     let result = s.calculate(project.intake.clone(), plans).await?;
@@ -157,7 +157,8 @@ struct DraftBody {
 }
 
 /// Calculate without saving.
-async fn preview(State(s): State<App>, _u: AuthUser, Json(b): Json<DraftBody>) -> ApiResult<Json<Value>> {
+async fn preview(State(s): State<App>, u: AuthUser, Json(b): Json<DraftBody>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeCost)?;
     let result = s.calculate(b.intake, b.plans).await?;
     let mut v = serde_json::to_value(&result).map_err(ApiError::internal)?;
     if let Some(o) = v.as_object_mut() {
@@ -189,12 +190,14 @@ struct CompareQ {
     b: Uuid,
 }
 
-async fn compare(State(s): State<App>, _u: AuthUser, Query(q): Query<CompareQ>) -> ApiResult<Json<Value>> {
+async fn compare(State(s): State<App>, u: AuthUser, Query(q): Query<CompareQ>) -> ApiResult<Json<Value>> {
+    u.require(Do::SeeCost)?;
     let (a, b) = tokio::try_join!(s.stored(q.a), s.stored(q.b))?;
     Ok(Json(json!({ "a": a.summary, "b": b.summary, "materials": estimation::compare(&a.result, &b.result) })))
 }
 
 async fn export(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Response> {
+    u.require(Do::SeeCost)?;
     let e = s.stored(id).await?;
     let project = s.project(&u, e.summary.project_id).await?;
     let stem: String = project.name.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();

@@ -1,10 +1,10 @@
 # Hosting on Railway
 
 Everything is described in [`.railway/railway.ts`](../.railway/railway.ts): one
-PostgreSQL database, the 8 backend services, the web app and a disk for uploads.
+PostgreSQL database, the 9 backend services, the web app and a disk for uploads.
 
 ```
-visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing, marketing ── Postgres
+visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing, marketing, works ── Postgres
                                                                    ├─ projects ── disk "uploaded-files"
                                                                    └─ cad, estimation, design
 ```
@@ -23,6 +23,7 @@ is no separate API address and no CORS setting.
 | `estimation` | `backend/Dockerfile` | 8105 | none |
 | `design` | `backend/Dockerfile` | 8106 | `ANTHROPIC_API_KEY` (typed in on Railway) |
 | `marketing` | `backend/Dockerfile` | 8107 | `DATABASE_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`, `ANTHROPIC_API_KEY` (typed in on Railway) |
+| `works` | `backend/Dockerfile` | 8108 | `DATABASE_URL` |
 
 Every backend service also gets `JWT_SECRET`, `INTERNAL_KEY`, `BIND_ADDR`, its
 port and the addresses of the others. Railway makes the secrets itself.
@@ -30,7 +31,7 @@ port and the addresses of the others. Railway makes the secrets itself.
 ## First time
 
 1. **Plan:** Hobby or higher. The trial allows 5 services in a project and the
-   Free plan 3; this needs 10.
+   Free plan 3; this needs 11.
 2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
    read both repositories.
 3. **Tools** (Node 22 or newer), in the backend repository:
