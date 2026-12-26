@@ -142,7 +142,7 @@ An open floor also looks for changes made elsewhere (on returning to the tab and
 
 ## Walkthrough
 
-- Movement, route finding and the guided tour live in `components/design/walkthrough.tsx`; the on-screen controls in `walk-hud.tsx`; the two talk through `walk-nav.ts`.
+- Movement, route finding and the guided tour live in `components/design/walkthrough.tsx`; the compass strip, map and labels in `walk-hud.tsx`; they talk through `walk-nav.ts`. All buttons are in one bar, `view-dock.tsx`: panels open above it on request, and it fades while nobody touches it. Do not add fixed boxes over the view.
 - Rooms without furniture show samples while walking (`lib/design/auto-furnish.ts`). They are never saved and never reach the BOQ. Unnamed rooms stay empty.
 - The view is redrawn only when the camera moves or `scene.userData.redraw` is set (`components/plan3d/realism.tsx`).
 - New materials need shaders and pictures on the graphics card. Whoever adds some sets `scene.userData.prepare = true`; the last picture then stays (with "Preparing the 3D view…") until they are ready. Without it the page freezes about a second per shader.
