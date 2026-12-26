@@ -1,6 +1,6 @@
 # API Contract – v1
 
-Base URL: `http://localhost:8080/api/v1` (the gateway; see [architecture.md](architecture.md) for the services behind it) · JSON everywhere (snake_case) · Auth: `Authorization: Bearer <jwt>` on every route except `/auth/login` and `/health`.
+Base URL: `http://localhost:8080/api/v1` (the gateway; see [architecture.md](architecture.md) for the services behind it) · JSON everywhere (snake_case) · Auth: `Authorization: Bearer <jwt>` on every route except `/auth/login`, `/health` and `/hooks/…`.
 
 Errors: HTTP 4xx/5xx with body `{ "error": { "code": "string", "message": "string", "details": any|null } }`.
 
@@ -205,6 +205,33 @@ Work heads (ordered): `earthwork, foundation, rcc_frame, masonry, plaster, floor
 | `custom` | Pieces made to a wish, built from simple parts at real size or from a ready model. On a revision they are matched by name; pieces to take away are listed in the reply Claude gives as `removed` |
 | `moves` | Furniture moved, turned or resized |
 | `light.level` | Dim, normal or bright |
+
+## Marketing (marketing service)
+
+All under `/marketing`. Changing anything needs `estimator` or `admin`; settings and connections need `admin`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/overview?days=` | Spend, leads, sales, stages and what needs attention |
+| POST | `/advice?days=` | Advice from Claude on the figures (no customer details are sent) |
+| GET · PATCH | `/campaigns` · `/campaigns/{id}` | Ads with results · pause or start one |
+| GET · POST | `/leads` | List · add one |
+| POST | `/leads/import` | Add many from a list |
+| GET · PATCH · DELETE | `/leads/{id}` | One lead with its story |
+| POST | `/leads/{id}/notes` · `/messages` · `/text` · `/reply` · `/read` | Note · send WhatsApp · fill in a template · suggest a reply · mark as read |
+| GET · POST | `/calls` | List · put AI calls in the queue |
+| GET · PATCH · DELETE | `/calls/{id}` | One call · correct its result · take it out of the queue |
+| GET | `/calls/{id}/recording` · `/assistant` | Sound · the instructions to paste into the Sarvam agent |
+| GET | `/chats` | WhatsApp conversations |
+| GET · POST | `/broadcasts` | List · send an approved template to many |
+| GET · POST · DELETE | `/templates`, `/templates/{id}`, `/templates/{id}/submit` | Message texts · send one to WhatsApp for approval |
+| POST | `/write` | Texts, translations and ad scripts from Claude |
+| GET · PUT | `/settings` | Company, calling hours, automatic work |
+| GET · POST · DELETE | `/connections`, `/connections/{provider}` | `meta`, `whatsapp`, `google`, `sarvam` |
+| POST | `/sync` | Fetch news now |
+| POST · DELETE | `/example` | Sample data |
+
+Addresses for the outside services, without a user token: `/hooks/meta`, `/hooks/google`, `/hooks/google/callback`, `/hooks/sarvam/{id}/{key}` and `/hooks/lead/{key}` (the website form).
 
 ## Warnings added in December 2026
 

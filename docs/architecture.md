@@ -10,7 +10,8 @@ changing the frontend.
                            ├─ cad         :8103    (stores nothing)
                            ├─ pricing     :8104 ── rates
                            ├─ estimation  :8105    (stores nothing)
-                           └─ design      :8106    (stores nothing) ── Claude API
+                           ├─ design      :8106    (stores nothing) ── Claude API
+                           └─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, Sarvam, Claude API
 ```
 
 | Service | Does | Calls |
@@ -22,6 +23,7 @@ changing the frontend.
 | `pricing-service` | Material catalogue, rates | projects (audit) |
 | `estimation-service` | Requirements reference data, structure preview, BOQ, Excel | projects, pricing |
 | `design-service` | Turns reference photos and the customer's words into a room design, changes it on request, compares the 3D room with the photos | Claude API (only with `ANTHROPIC_API_KEY`) |
+| `marketing-service` | Ads and their results, leads, WhatsApp chats and templates, AI calls, follow-ups | projects (audit), Meta, Google Ads, Sarvam, Claude API |
 
 ## Rules
 
@@ -35,9 +37,10 @@ changing the frontend.
 4. **No built-in secrets.** A service will not start without `JWT_SECRET` and
    `INTERNAL_KEY`.
 
-All three database-owning services use one PostgreSQL database today and share
+All four database-owning services use one PostgreSQL database today and share
 `backend/migrations`. Each also accepts its own URL (`PRICING_DATABASE_URL`…).
-To really split one off, give it its own migrations folder first.
+To really split one off, give it its own migrations folder first. A service built
+before a new migration refuses to start after it: release all four together.
 
 ## Adding a feature
 
@@ -54,6 +57,23 @@ To really split one off, give it its own migrations folder first.
 
 Likely next ones: photoreal rendering (long jobs, wants its own queue and a
 graphics card) and notifications.
+
+## Marketing
+
+- `work.rs` runs the background round: fetch ads and leads, start calls that are
+  due, send automatic messages, read call results. Run **one copy** of the service.
+- News arrives twice on purpose: at once through `/api/v1/hooks/…` (needs a public
+  address) and again by asking. The same lead, message or call is stored once.
+- `/api/v1/hooks/…` is the only path besides sign-in and health without a user
+  token. Each hook checks its own signature or secret.
+- Keys of connected accounts are stored encrypted with `INTERNAL_KEY` (`vault.rs`)
+  and never sent to the browser.
+- `rules.rs` decides who may be called or messaged and when. Everything that sends
+  goes through it; automatic sending is off until an admin turns it on.
+- All outside addresses can be replaced (`META_API_URL`, `GOOGLE_ADS_URL`,
+  `SARVAM_URL`, …) to test without real accounts.
+- `example.rs` holds the sample data shown before anything is connected. Samples are
+  never called or messaged and leave with the first real lead or campaign.
 
 ## Room designs
 

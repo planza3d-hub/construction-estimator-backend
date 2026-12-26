@@ -1,10 +1,10 @@
 # Hosting on Railway
 
 Everything is described in [`.railway/railway.ts`](../.railway/railway.ts): one
-PostgreSQL database, the 7 backend services, the web app and a disk for uploads.
+PostgreSQL database, the 8 backend services, the web app and a disk for uploads.
 
 ```
-visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing ── Postgres
+visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing, marketing ── Postgres
                                                                    ├─ projects ── disk "uploaded-files"
                                                                    └─ cad, estimation, design
 ```
@@ -22,6 +22,7 @@ is no separate API address and no CORS setting.
 | `pricing` | `backend/Dockerfile` | 8104 | `DATABASE_URL` |
 | `estimation` | `backend/Dockerfile` | 8105 | none |
 | `design` | `backend/Dockerfile` | 8106 | `ANTHROPIC_API_KEY` (typed in on Railway) |
+| `marketing` | `backend/Dockerfile` | 8107 | `DATABASE_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`, `ANTHROPIC_API_KEY` (typed in on Railway) |
 
 Every backend service also gets `JWT_SECRET`, `INTERNAL_KEY`, `BIND_ADDR`, its
 port and the addresses of the others. Railway makes the secrets itself.
@@ -29,7 +30,7 @@ port and the addresses of the others. Railway makes the secrets itself.
 ## First time
 
 1. **Plan:** Hobby or higher. The trial allows 5 services in a project and the
-   Free plan 3; this needs 9.
+   Free plan 3; this needs 10.
 2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
    read both repositories.
 3. **Tools** (Node 22 or newer), in the backend repository:
@@ -49,7 +50,10 @@ port and the addresses of the others. Railway makes the secrets itself.
 7. **Sign in** with `ADMIN_EMAIL` and the `ADMIN_PASSWORD` shown under the
    `identity` service's Variables. Change it in the app under Settings; the
    variable is only used to create the first admin.
-8. **Reading photos (optional):** add `ANTHROPIC_API_KEY` to `design` > Variables.
+8. **Reading photos and AI writing (optional):** add `ANTHROPIC_API_KEY` to `design`
+   and to `marketing` > Variables.
+9. **Marketing:** redeploy `marketing` once the public address exists, then connect
+   the accounts in the app under Marketing > Setup.
 
 Check: `https://<web address>/api/v1/health` must say `"status":"ok"` with every
 service `true`.
@@ -71,6 +75,9 @@ records it prints. Also add the domain to `web` in `railway.ts`
 
 - **Do not run two copies of `projects`:** its disk can belong to one only, and an
   update makes uploads unavailable for a moment.
+- **Do not run two copies of `marketing`:** both would do the background work.
+- Changing `INTERNAL_KEY` makes the saved marketing accounts unreadable; connect them again.
+- With an own domain, put it in `PUBLIC_API_URL` and `CORS_ORIGINS` of `marketing`.
 - The gateway counts sign-in attempts in memory, so keep one copy of it.
 - `NEXT_PUBLIC_*` and `API_INTERNAL_URL` are built in: redeploy `web` after a change.
 - Database and uploads are backed up daily and weekly by Railway. Test a restore

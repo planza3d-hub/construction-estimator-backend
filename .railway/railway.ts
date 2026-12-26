@@ -1,4 +1,4 @@
-// The whole hosted project in one file: database, 7 services and the web app.
+// The whole hosted project in one file: database, 8 services and the web app.
 // Preview with `railway config plan`, create or update with `railway config apply`.
 // Step by step: docs/deploy-railway.md
 //
@@ -25,6 +25,7 @@ export default defineRailway(() => {
     PRICING_URL: address("pricing", 8104),
     ESTIMATION_URL: address("estimation", 8105),
     DESIGN_URL: address("design", 8106),
+    MARKETING_URL: address("marketing", 8107),
   };
   const common = {
     replicas: { [REGION]: 1 },
@@ -112,6 +113,18 @@ export default defineRailway(() => {
     healthcheck: "/health",
     env: inner("design-service", 8106, "DESIGN_PORT"),
   });
+  const marketing = service("marketing", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: {
+      ...inner("marketing-service", 8107, "MARKETING_PORT"),
+      DATABASE_URL,
+      // Facebook, WhatsApp, Google and Sarvam send their news to this address.
+      PUBLIC_API_URL: "https://${{web.RAILWAY_PUBLIC_DOMAIN}}/api/v1",
+      CORS_ORIGINS: "https://${{web.RAILWAY_PUBLIC_DOMAIN}}",
+    },
+  });
   // The only part visitors reach. It passes /api/v1 on to the gateway.
   const web = service("web", {
     ...common,
@@ -128,7 +141,7 @@ export default defineRailway(() => {
 
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
-    variables: { ignore: ["design/ANTHROPIC_API_KEY"] },
-    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design]), group("Data", [db, files])],
+    variables: { ignore: ["design/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY"] },
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing]), group("Data", [db, files])],
   });
 });

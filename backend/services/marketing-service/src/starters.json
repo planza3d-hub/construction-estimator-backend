@@ -1,0 +1,664 @@
+[
+ {
+  "key": "wa_enquiry_welcome_en",
+  "channel": "whatsapp",
+  "moment": "welcome",
+  "title": "Thank you for your enquiry",
+  "name": "enquiry_welcome",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, thank you for your enquiry about {{requirement}}.\n\nI am {{agent}} from {{company}}. We have noted your details and will call you soon.\n\nWhat time suits you best for a short call?",
+  "footer": "",
+  "buttons": [
+   "Call me",
+   "Book a site visit"
+  ]
+ },
+ {
+  "key": "wa_enquiry_welcome_hi",
+  "channel": "whatsapp",
+  "moment": "welcome",
+  "title": "Thank you for your enquiry",
+  "name": "enquiry_welcome",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, {{requirement}} के बारे में पूछताछ के लिए धन्यवाद।\n\nमैं {{company}} से {{agent}} हूँ। आपकी जानकारी हमें मिल गई है और हम जल्द ही आपको कॉल करेंगे।\n\nछोटी बातचीत के लिए कौन सा समय ठीक रहेगा?",
+  "footer": "",
+  "buttons": [
+   "मुझे कॉल करें",
+   "साइट विज़िट बुक करें"
+  ]
+ },
+ {
+  "key": "wa_missed_call_en",
+  "channel": "whatsapp",
+  "moment": "missed_call",
+  "title": "We tried to call you",
+  "name": "missed_call",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, this is {{company}}. We tried to call you about {{requirement}} but could not reach you.\n\nTell us a good time and we will call again, or call us on {{phone}} any time you like.",
+  "footer": "",
+  "buttons": [
+   "Call me",
+   "Another time"
+  ]
+ },
+ {
+  "key": "wa_missed_call_hi",
+  "channel": "whatsapp",
+  "moment": "missed_call",
+  "title": "We tried to call you",
+  "name": "missed_call",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, मैं {{company}} से। हमने {{requirement}} के बारे में आपको कॉल किया था, पर बात नहीं हो पाई।\n\nसही समय बताइए, हम फिर कॉल करेंगे। आप हमें {{phone}} पर भी कॉल कर सकते हैं।",
+  "footer": "",
+  "buttons": [
+   "मुझे कॉल करें",
+   "दूसरा समय"
+  ]
+ },
+ {
+  "key": "wa_follow_up_first_en",
+  "channel": "whatsapp",
+  "moment": "follow_up",
+  "title": "Follow-up after 1 day",
+  "name": "follow_up_first",
+  "language": "en",
+  "category": "MARKETING",
+  "body": "Hello {{name}}, did you get time to think about {{requirement}}?\n\nIf you share your plot size and the number of floors, {{company}} can prepare a first estimate of material and cost for you.\n\nShall we begin?",
+  "footer": "Reply STOP to end messages",
+  "buttons": [
+   "Send details",
+   "Call me"
+  ]
+ },
+ {
+  "key": "wa_follow_up_first_hi",
+  "channel": "whatsapp",
+  "moment": "follow_up",
+  "title": "Follow-up after 1 day",
+  "name": "follow_up_first",
+  "language": "hi",
+  "category": "MARKETING",
+  "body": "नमस्ते {{name}}, क्या आपको {{requirement}} के बारे में सोचने का समय मिला?\n\nप्लॉट का साइज़ और मंज़िलों की संख्या बताइए, {{company}} आपके लिए सामान और लागत का पहला अनुमान तैयार करेगी।\n\nशुरू करें?",
+  "footer": "संदेश बंद करने के लिए STOP लिखें",
+  "buttons": [
+   "जानकारी भेजें",
+   "मुझे कॉल करें"
+  ]
+ },
+ {
+  "key": "wa_follow_up_visit_en",
+  "channel": "whatsapp",
+  "moment": "follow_up",
+  "title": "Follow-up with a visit",
+  "name": "follow_up_visit",
+  "language": "en",
+  "category": "MARKETING",
+  "body": "Hello {{name}}, seeing work with your own eyes answers most questions.\n\nWould you like to visit one of our sites, or should our engineer from {{company}} come to your plot in {{city}}?\n\nChoose what suits you.",
+  "footer": "Reply STOP to end messages",
+  "buttons": [
+   "Book a site visit",
+   "Call me"
+  ]
+ },
+ {
+  "key": "wa_follow_up_visit_hi",
+  "channel": "whatsapp",
+  "moment": "follow_up",
+  "title": "Follow-up with a visit",
+  "name": "follow_up_visit",
+  "language": "hi",
+  "category": "MARKETING",
+  "body": "नमस्ते {{name}}, काम अपनी आँखों से देखने पर ज़्यादातर सवालों के जवाब मिल जाते हैं।\n\nक्या आप हमारी साइट देखना चाहेंगे, या {{company}} के इंजीनियर {{city}} में आपके प्लॉट पर आएँ?\n\nजो ठीक लगे, चुनिए।",
+  "footer": "संदेश बंद करने के लिए STOP लिखें",
+  "buttons": [
+   "साइट विज़िट बुक करें",
+   "मुझे कॉल करें"
+  ]
+ },
+ {
+  "key": "wa_follow_up_last_en",
+  "channel": "whatsapp",
+  "moment": "follow_up",
+  "title": "Last gentle follow-up",
+  "name": "follow_up_last",
+  "language": "en",
+  "category": "MARKETING",
+  "body": "Hello {{name}}, we have not heard from you about {{requirement}}, so we will not disturb you further.\n\nWhenever you are ready, just reply here and {{agent}} from {{company}} will help you.",
+  "footer": "Reply STOP to end messages",
+  "buttons": [
+   "Call me"
+  ]
+ },
+ {
+  "key": "wa_follow_up_last_hi",
+  "channel": "whatsapp",
+  "moment": "follow_up",
+  "title": "Last gentle follow-up",
+  "name": "follow_up_last",
+  "language": "hi",
+  "category": "MARKETING",
+  "body": "नमस्ते {{name}}, {{requirement}} के बारे में आपका जवाब नहीं आया, इसलिए हम आपको और परेशान नहीं करेंगे।\n\nजब भी आप तैयार हों, यहीं जवाब दीजिए। {{company}} से {{agent}} आपकी मदद करेंगे।",
+  "footer": "संदेश बंद करने के लिए STOP लिखें",
+  "buttons": [
+   "मुझे कॉल करें"
+  ]
+ },
+ {
+  "key": "wa_visit_confirm_en",
+  "channel": "whatsapp",
+  "moment": "site_visit",
+  "title": "Site visit confirmed",
+  "name": "visit_confirm",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, your site visit with {{company}} is fixed for {{visit_time}}.\n\nAddress: {{address}}\nContact: {{phone}}\n\nPlease bring your plot papers or drawing if you have them.",
+  "footer": "",
+  "buttons": [
+   "Yes, confirmed",
+   "Another time"
+  ]
+ },
+ {
+  "key": "wa_visit_confirm_hi",
+  "channel": "whatsapp",
+  "moment": "site_visit",
+  "title": "Site visit confirmed",
+  "name": "visit_confirm",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, {{company}} के साथ आपकी साइट विज़िट {{visit_time}} के लिए तय है।\n\nपता: {{address}}\nसंपर्क: {{phone}}\n\nप्लॉट के कागज़ या नक्शा हो तो साथ लाइए।",
+  "footer": "",
+  "buttons": [
+   "हाँ, पक्का",
+   "दूसरा समय"
+  ]
+ },
+ {
+  "key": "wa_visit_reminder_en",
+  "channel": "whatsapp",
+  "moment": "site_visit",
+  "title": "Reminder before the visit",
+  "name": "visit_reminder",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, a reminder of your site visit with {{company}}: {{visit_time}}.\n\nAre you coming? Tell us if you need another time.",
+  "footer": "",
+  "buttons": [
+   "Yes, confirmed",
+   "Another time"
+  ]
+ },
+ {
+  "key": "wa_visit_reminder_hi",
+  "channel": "whatsapp",
+  "moment": "site_visit",
+  "title": "Reminder before the visit",
+  "name": "visit_reminder",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, {{company}} के साथ आपकी साइट विज़िट की याद दिला रहे हैं: {{visit_time}}।\n\nक्या आप आ रहे हैं? दूसरा समय चाहिए तो बताइए।",
+  "footer": "",
+  "buttons": [
+   "हाँ, पक्का",
+   "दूसरा समय"
+  ]
+ },
+ {
+  "key": "wa_visit_thanks_en",
+  "channel": "whatsapp",
+  "moment": "site_visit",
+  "title": "Thank you after the visit",
+  "name": "visit_thanks",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, thank you for your time today. It was good to meet you.\n\n{{agent}} from {{company}} is now preparing the details for {{requirement}}. Do you have any question we should answer first?",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_visit_thanks_hi",
+  "channel": "whatsapp",
+  "moment": "site_visit",
+  "title": "Thank you after the visit",
+  "name": "visit_thanks",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, आज समय देने के लिए धन्यवाद। आपसे मिलकर अच्छा लगा।\n\n{{company}} से {{agent}} अब {{requirement}} की जानकारी तैयार कर रहे हैं। क्या पहले किसी सवाल का जवाब चाहिए?",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_quotation_ready_en",
+  "channel": "whatsapp",
+  "moment": "quotation",
+  "title": "Quotation is ready",
+  "name": "quotation_ready",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, your quotation for {{requirement}} is ready. The total is {{amount}}.\n\nIt lists material, quantity and cost item by item. Shall {{agent}} from {{company}} go through it with you on a call?",
+  "footer": "",
+  "buttons": [
+   "Call me",
+   "Send details"
+  ]
+ },
+ {
+  "key": "wa_quotation_ready_hi",
+  "channel": "whatsapp",
+  "moment": "quotation",
+  "title": "Quotation is ready",
+  "name": "quotation_ready",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, {{requirement}} के लिए आपका कोटेशन तैयार है। कुल राशि {{amount}} है।\n\nइसमें सामान, मात्रा और लागत अलग-अलग लिखी है। क्या {{company}} से {{agent}} कॉल पर आपको समझाएँ?",
+  "footer": "",
+  "buttons": [
+   "मुझे कॉल करें",
+   "जानकारी भेजें"
+  ]
+ },
+ {
+  "key": "wa_quotation_follow_en",
+  "channel": "whatsapp",
+  "moment": "quotation",
+  "title": "Question about the quotation",
+  "name": "quotation_follow",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, have you had a look at our quotation for {{requirement}}?\n\nIf something is unclear or should change, tell us. {{company}} will gladly adjust material and scope with you.",
+  "footer": "",
+  "buttons": [
+   "Call me"
+  ]
+ },
+ {
+  "key": "wa_quotation_follow_hi",
+  "channel": "whatsapp",
+  "moment": "quotation",
+  "title": "Question about the quotation",
+  "name": "quotation_follow",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, क्या आपने {{requirement}} के लिए हमारा कोटेशन देखा?\n\nकुछ समझना या बदलना हो तो बताइए। {{company}} सामान और काम आपके साथ मिलकर तय करेगी।",
+  "footer": "",
+  "buttons": [
+   "मुझे कॉल करें"
+  ]
+ },
+ {
+  "key": "wa_offer_en",
+  "channel": "whatsapp",
+  "moment": "offer",
+  "title": "Offer",
+  "name": "offer",
+  "language": "en",
+  "category": "MARKETING",
+  "body": "Hello {{name}}, news from {{company}}: {{offer}}.\n\nWould you like to know more for your project in {{city}}? Reply here and we will explain everything.",
+  "footer": "Reply STOP to end messages",
+  "buttons": [
+   "Send details",
+   "Call me"
+  ]
+ },
+ {
+  "key": "wa_offer_hi",
+  "channel": "whatsapp",
+  "moment": "offer",
+  "title": "Offer",
+  "name": "offer",
+  "language": "hi",
+  "category": "MARKETING",
+  "body": "नमस्ते {{name}}, {{company}} की ओर से खबर: {{offer}}।\n\n{{city}} में अपने प्रोजेक्ट के लिए और जानना चाहेंगे? यहीं जवाब दीजिए, हम सब समझाएँगे।",
+  "footer": "संदेश बंद करने के लिए STOP लिखें",
+  "buttons": [
+   "जानकारी भेजें",
+   "मुझे कॉल करें"
+  ]
+ },
+ {
+  "key": "wa_festival_en",
+  "channel": "whatsapp",
+  "moment": "festival",
+  "title": "Festival greeting",
+  "name": "festival",
+  "language": "en",
+  "category": "MARKETING",
+  "body": "Dear {{name}}, warm festival wishes to you and your family from all of us at {{company}}. ✨\n\nMay your home always be filled with light and joy.",
+  "footer": "Reply STOP to end messages",
+  "buttons": []
+ },
+ {
+  "key": "wa_festival_hi",
+  "channel": "whatsapp",
+  "moment": "festival",
+  "title": "Festival greeting",
+  "name": "festival",
+  "language": "hi",
+  "category": "MARKETING",
+  "body": "प्रिय {{name}}, {{company}} परिवार की ओर से आपको और आपके परिवार को त्योहार की हार्दिक शुभकामनाएँ। ✨\n\nआपके घर में हमेशा रोशनी और खुशियाँ रहें।",
+  "footer": "संदेश बंद करने के लिए STOP लिखें",
+  "buttons": []
+ },
+ {
+  "key": "wa_project_progress_en",
+  "channel": "whatsapp",
+  "moment": "progress",
+  "title": "Progress of the work",
+  "name": "project_progress",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, an update on your project {{project}}: {{offer}}.\n\nFor questions, {{agent}} from {{company}} is there for you on {{phone}} during working hours.",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_project_progress_hi",
+  "channel": "whatsapp",
+  "moment": "progress",
+  "title": "Progress of the work",
+  "name": "project_progress",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, आपके प्रोजेक्ट {{project}} की ताज़ा जानकारी: {{offer}}।\n\nकोई सवाल हो तो {{company}} से {{agent}} काम के समय {{phone}} पर उपलब्ध हैं।",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_payment_reminder_en",
+  "channel": "whatsapp",
+  "moment": "payment",
+  "title": "Payment reminder",
+  "name": "payment_reminder",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Hello {{name}}, a friendly reminder: the payment of {{amount}} for {{project}} is due.\n\nIf you have paid already, please ignore this message. For questions call {{company}} on {{phone}} any time.",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_payment_reminder_hi",
+  "channel": "whatsapp",
+  "moment": "payment",
+  "title": "Payment reminder",
+  "name": "payment_reminder",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "नमस्ते {{name}}, याद दिलाना चाहते हैं: {{project}} के लिए {{amount}} का भुगतान बाकी है।\n\nअगर भुगतान कर दिया है तो इस संदेश पर ध्यान न दें। सवाल के लिए {{company}} को {{phone}} पर कॉल करें।",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_handover_en",
+  "channel": "whatsapp",
+  "moment": "progress",
+  "title": "Handover",
+  "name": "handover",
+  "language": "en",
+  "category": "UTILITY",
+  "body": "Dear {{name}}, congratulations! {{project}} is ready for handover.\n\n{{agent}} from {{company}} will go through every room and all papers with you. Which day suits you?",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_handover_hi",
+  "channel": "whatsapp",
+  "moment": "progress",
+  "title": "Handover",
+  "name": "handover",
+  "language": "hi",
+  "category": "UTILITY",
+  "body": "प्रिय {{name}}, बधाई हो! {{project}} सौंपने के लिए तैयार है।\n\n{{company}} से {{agent}} आपके साथ हर कमरा और सभी कागज़ देखेंगे। कौन सा दिन ठीक रहेगा?",
+  "footer": "",
+  "buttons": []
+ },
+ {
+  "key": "wa_review_request_en",
+  "channel": "whatsapp",
+  "moment": "review",
+  "title": "Ask for a review",
+  "name": "review_request",
+  "language": "en",
+  "category": "MARKETING",
+  "body": "Hello {{name}}, thank you for trusting {{company}} with your project.\n\nAre you happy with our work? A few honest words from you help other families decide. You can write them right here or on {{website}} today.",
+  "footer": "Reply STOP to end messages",
+  "buttons": []
+ },
+ {
+  "key": "wa_review_request_hi",
+  "channel": "whatsapp",
+  "moment": "review",
+  "title": "Ask for a review",
+  "name": "review_request",
+  "language": "hi",
+  "category": "MARKETING",
+  "body": "नमस्ते {{name}}, अपने प्रोजेक्ट के लिए {{company}} पर भरोसा करने का धन्यवाद।\n\nक्या आप हमारे काम से खुश हैं? आपके कुछ सच्चे शब्द दूसरे परिवारों की मदद करते हैं। आप यहीं या {{website}} पर लिख सकते हैं।",
+  "footer": "संदेश बंद करने के लिए STOP लिखें",
+  "buttons": []
+ },
+ {
+  "key": "wa_referral_en",
+  "channel": "whatsapp",
+  "moment": "review",
+  "title": "Ask for a referral",
+  "name": "referral",
+  "language": "en",
+  "category": "MARKETING",
+  "body": "Hello {{name}}, does someone in your family or among your friends plan to build or renovate?\n\nSend us their name with their permission, and {{agent}} from {{company}} will take good care of them.",
+  "footer": "Reply STOP to end messages",
+  "buttons": []
+ },
+ {
+  "key": "wa_referral_hi",
+  "channel": "whatsapp",
+  "moment": "review",
+  "title": "Ask for a referral",
+  "name": "referral",
+  "language": "hi",
+  "category": "MARKETING",
+  "body": "नमस्ते {{name}}, क्या आपके परिवार या दोस्तों में कोई घर बनवाने या मरम्मत की सोच रहा है?\n\nउनकी अनुमति से उनका नाम भेजिए, {{company}} से {{agent}} उनका पूरा ध्यान रखेंगे।",
+  "footer": "संदेश बंद करने के लिए STOP लिखें",
+  "buttons": []
+ },
+ {
+  "key": "ad_house",
+  "channel": "ad",
+  "moment": "welcome",
+  "title": "Build your own house",
+  "language": "en",
+  "subject": "See your house before you build",
+  "body": "Planning to build your house in {{city}}?\n\nMost families worry about two things: what will it really cost, and who will look after the work.\n\n{{company}} plans your home, shows it to you in 3D and lists the material and cost before the work begins.\n\n👉 Tell us your plot size and we will call you."
+ },
+ {
+  "key": "ad_cost",
+  "channel": "ad",
+  "moment": "quotation",
+  "title": "Know the cost first",
+  "language": "en",
+  "subject": "Know the cost before you start",
+  "body": "\"What will it cost?\" should not be a surprise at the end.\n\nShare your floor plan with {{company}}. You get a clear list of material, quantity and cost, item by item.\n\n👉 Send your plan today."
+ },
+ {
+  "key": "ad_interior",
+  "channel": "ad",
+  "moment": "offer",
+  "title": "Interiors",
+  "language": "en",
+  "subject": "Interiors made for your family",
+  "body": "Your living room, kitchen and bedrooms, designed around the way your family lives.\n\nSee every room in 3D, change what you do not like, and then we build it.\n\n{{company}}, {{city}}\n👉 Get your design started."
+ },
+ {
+  "key": "ad_renovation",
+  "channel": "ad",
+  "moment": "offer",
+  "title": "Renovation",
+  "language": "en",
+  "subject": "Give your home a new life",
+  "body": "Old kitchen? Damp walls? A bathroom you hide from guests?\n\n{{company}} renovates homes in {{city}} with one team, one plan and one contact person.\n\n👉 Send us two photos and tell us what bothers you."
+ },
+ {
+  "key": "ad_offer",
+  "channel": "ad",
+  "moment": "offer",
+  "title": "Offer",
+  "language": "en",
+  "subject": "A good time to start building",
+  "body": "For families planning to build in {{city}}: {{offer}}.\n\nTalk to {{company}} and see your future home in 3D.\n\n👉 Fill in the short form and we will call you."
+ },
+ {
+  "key": "ad_visit",
+  "channel": "ad",
+  "moment": "site_visit",
+  "title": "Invitation to a site",
+  "language": "en",
+  "subject": "Visit our site and see for yourself",
+  "body": "Photos can be edited. A building site cannot.\n\nVisit a running site of {{company}} in {{city}}, touch the material, ask our engineer anything.\n\n👉 Choose your day."
+ },
+ {
+  "key": "post_before_after",
+  "channel": "post",
+  "moment": "progress",
+  "title": "Before and after",
+  "language": "en",
+  "subject": "",
+  "body": "Swipe to see the change ➡️\n\nFrom empty plot to a home full of light. Which room do you like most? Tell us in the comments.\n\n📍 {{city}}\n🏗️ {{company}}\n\n#homeconstruction #dreamhome #newhome #indianhomes #construction"
+ },
+ {
+  "key": "post_tip",
+  "channel": "post",
+  "moment": "follow_up",
+  "title": "Useful tip",
+  "language": "en",
+  "subject": "",
+  "body": "3 questions to ask before you choose a builder 👇\n\n1️⃣ Do I get the list of material and quantity in writing?\n2️⃣ Who is on site every day?\n3️⃣ What happens when I want to change something?\n\nSave this post for later.\n\n{{company}}\n\n#hometips #housebuilding #construction #homeowners"
+ },
+ {
+  "key": "post_festival",
+  "channel": "post",
+  "moment": "festival",
+  "title": "Festival greeting",
+  "language": "en",
+  "subject": "",
+  "body": "From our family to yours: happy festival! ✨\n\nMay every home be filled with light, laughter and good food.\n\nWith love,\nTeam {{company}}\n\n#festival #happyhome #family"
+ },
+ {
+  "key": "post_team",
+  "channel": "post",
+  "moment": "progress",
+  "title": "People on site",
+  "language": "en",
+  "subject": "",
+  "body": "Behind every strong house there are strong people. 💪\n\nToday we say thank you to our masons, electricians, carpenters and helpers.\n\nTag someone who works hard every day.\n\n{{company}}\n\n#thankyou #construction #teamwork"
+ },
+ {
+  "key": "post_handover",
+  "channel": "post",
+  "moment": "progress",
+  "title": "Keys handed over",
+  "language": "en",
+  "subject": "",
+  "body": "Today a family got the keys to their new home. 🔑\n\nThis smile is why we do this work.\n\nPlanning your own home in {{city}}? Send us a message.\n\n{{company}}\n\n#newhome #handover #dreamhome"
+ },
+ {
+  "key": "video_walkthrough",
+  "channel": "video",
+  "moment": "welcome",
+  "title": "3D walk through a home (30 s)",
+  "language": "en",
+  "subject": "",
+  "body": "Shot: door opens, camera walks in | Voice: This house is not built yet. | Text: Not built yet 👀\nShot: living room in 3D | Voice: But the family has already walked through it. | Text: See it first\nShot: wall colour changes | Voice: They changed the colours and the kitchen before a single brick was laid. | Text: Change it first\nShot: list of material on screen | Voice: And they know the material and the cost. | Text: Know the cost first\nShot: logo and phone | Voice: {{company}}. Send us your plan. | Text: {{phone}}"
+ },
+ {
+  "key": "video_mistakes",
+  "channel": "video",
+  "moment": "follow_up",
+  "title": "3 costly mistakes (35 s)",
+  "language": "en",
+  "subject": "",
+  "body": "Shot: person at a plot, looks at camera | Voice: These three mistakes make your house costlier. | Text: 3 costly mistakes\nShot: rough sketch on paper | Voice: One: starting without a fixed plan. | Text: 1. No fixed plan\nShot: pile of leftover material | Voice: Two: buying material by guess. | Text: 2. Buying by guess\nShot: wall being broken | Voice: Three: changing the design after the work has started. | Text: 3. Late changes\nShot: engineer with tablet | Voice: Plan first, then build. Ask {{company}}. | Text: {{phone}}"
+ },
+ {
+  "key": "video_site",
+  "channel": "video",
+  "moment": "site_visit",
+  "title": "One day on site (25 s)",
+  "language": "en",
+  "subject": "",
+  "body": "Shot: sunrise over the site | Voice: 7 in the morning. | Text: 7:00 AM\nShot: steel being tied | Voice: Every bar is checked before the concrete comes. | Text: Checked first\nShot: concrete being poured | Voice: Then the slab is cast. | Text: Slab day\nShot: team smiling | Voice: Want to see it live? Visit our site in {{city}}. | Text: {{company}} · {{phone}}"
+ },
+ {
+  "key": "email_welcome",
+  "channel": "email",
+  "moment": "welcome",
+  "title": "Thank you for your enquiry",
+  "language": "en",
+  "subject": "Your enquiry about {{requirement}}",
+  "body": "Dear {{name}},\n\nThank you for your enquiry about {{requirement}}.\n\nTo prepare a first estimate we need three things:\n1. The size and place of your plot\n2. The number of floors and rooms\n3. A drawing or sketch, if you have one\n\nJust reply to this email or call us on {{phone}}.\n\nWarm regards,\n{{agent}}\n{{company}}"
+ },
+ {
+  "key": "email_quotation",
+  "channel": "email",
+  "moment": "quotation",
+  "title": "Quotation",
+  "language": "en",
+  "subject": "Your quotation from {{company}}",
+  "body": "Dear {{name}},\n\nPlease find our quotation for {{requirement}} attached. The total is {{amount}}.\n\nIt lists material, quantity and cost for each part of the work, so that you can compare it easily.\n\nI will gladly explain it on a call. Which time suits you?\n\nWarm regards,\n{{agent}}\n{{company}}\n{{phone}}"
+ },
+ {
+  "key": "email_visit",
+  "channel": "email",
+  "moment": "site_visit",
+  "title": "Site visit",
+  "language": "en",
+  "subject": "Your site visit on {{visit_time}}",
+  "body": "Dear {{name}},\n\nYour site visit is fixed for {{visit_time}}.\n\nAddress: {{address}}\nContact on the day: {{phone}}\n\nPlease wear closed shoes.\n\nWarm regards,\n{{agent}}\n{{company}}"
+ },
+ {
+  "key": "sms_visit",
+  "channel": "sms",
+  "moment": "site_visit",
+  "title": "Site visit",
+  "language": "en",
+  "subject": "",
+  "body": "Dear {{name}}, your site visit with {{company}} is on {{visit_time}}. Questions: {{phone}}"
+ },
+ {
+  "key": "sms_missed",
+  "channel": "sms",
+  "moment": "missed_call",
+  "title": "We tried to call",
+  "language": "en",
+  "subject": "",
+  "body": "Dear {{name}}, we tried to call you about {{requirement}}. Please call {{company}} on {{phone}}."
+ },
+ {
+  "key": "call_enquiry",
+  "channel": "call",
+  "moment": "welcome",
+  "title": "New enquiry",
+  "language": "en",
+  "subject": "",
+  "body": "Thank them for the enquiry about {{requirement}} and ask if they have two minutes.\nAsk where the plot is and how big it is.\nAsk how many floors and rooms they want, and whether they have a drawing.\nAsk when they want to start.\nAsk for a rough budget, politely, and move on if they do not want to say.\nOffer a site visit or a meeting, and fix the day and time.\nIf they say it is too costly: explain that they get a list of material and cost first and can then decide."
+ },
+ {
+  "key": "call_follow_up",
+  "channel": "call",
+  "moment": "follow_up",
+  "title": "Follow-up",
+  "language": "en",
+  "subject": "",
+  "body": "Remind them kindly of their enquiry about {{requirement}}.\nAsk whether they still plan it and what holds them back.\nAnswer from the facts you have; for anything else promise that the team will call.\nOffer a site visit or a meeting, and fix the day and time.\nIf they need time: ask when you may call again."
+ },
+ {
+  "key": "call_site_visit",
+  "channel": "call",
+  "moment": "site_visit",
+  "title": "Confirm the site visit",
+  "language": "en",
+  "subject": "",
+  "body": "Remind them of the site visit on {{visit_time}}.\nAsk whether they are coming and with how many people.\nTell them the address: {{address}}.\nAsk them to bring plot papers or a drawing if they have them.\nIf the time no longer suits: fix another day and time."
+ }
+]

@@ -33,10 +33,11 @@ enum Service {
     Pricing,
     Estimation,
     Design,
+    Marketing,
 }
 
 impl Service {
-    const ALL: [Service; 6] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design];
+    const ALL: [Service; 7] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing];
 
     /// Name, environment variable with its URL, default URL.
     fn info(self) -> (&'static str, &'static str, &'static str) {
@@ -47,6 +48,7 @@ impl Service {
             Service::Pricing => ("pricing", "PRICING_URL", "http://127.0.0.1:8104"),
             Service::Estimation => ("estimation", "ESTIMATION_URL", "http://127.0.0.1:8105"),
             Service::Design => ("design", "DESIGN_URL", "http://127.0.0.1:8106"),
+            Service::Marketing => ("marketing", "MARKETING_URL", "http://127.0.0.1:8107"),
         }
     }
 }
@@ -59,6 +61,7 @@ fn route(method: &Method, path: &str) -> Option<Service> {
         ["capabilities"] | ["geometry", ..] => Service::Cad,
         ["rates", ..] => Service::Pricing,
         ["designs", ..] => Service::Design,
+        ["marketing" | "hooks", ..] => Service::Marketing,
         ["projects", _, "estimates"] if method == Method::POST => Service::Estimation,
         ["estimates", "compare"] | ["estimates", _, "export.xlsx"] => Service::Estimation,
         ["locations" | "intake" | "norms" | "structure" | "estimate", ..] => Service::Estimation,
@@ -72,6 +75,8 @@ struct Gateway {
     urls: Vec<String>,
     keys: Keys,
     logins: limiter::Limiter,
+    /// Notices from Meta, Google, Sarvam and websites come without a session.
+    hooks: limiter::Limiter,
     /// Behind a proxy every visitor has the proxy's address; it passes the real one on.
     behind_proxy: bool,
 }
@@ -86,10 +91,11 @@ impl Gateway {
 async fn main() -> anyhow::Result<()> {
     let keys = service_kit::init()?;
     let gw = Arc::new(Gateway {
-        http: reqwest::Client::builder().connect_timeout(Duration::from_secs(3)).timeout(Duration::from_secs(200)).no_proxy().build()?,
+        http: reqwest::Client::builder().connect_timeout(Duration::from_secs(3)).timeout(Duration::from_secs(200)).no_proxy().redirect(reqwest::redirect::Policy::none()).build()?,
         urls: Service::ALL.iter().map(|s| env_or(s.info().1, s.info().2).trim_end_matches('/').to_string()).collect(),
         keys,
         logins: limiter::Limiter::new(10, Duration::from_secs(60)),
+        hooks: limiter::Limiter::new(600, Duration::from_secs(60)),
         behind_proxy: env_or("BEHIND_PROXY", "false") == "true",
     });
 
@@ -145,6 +151,11 @@ async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response
     if path == "auth/login" {
         if !gw.logins.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts", "Too many sign-in attempts. Wait a minute and try again."));
+        }
+    } else if path.starts_with("hooks/") {
+        // The marketing service checks the signature or key of each one itself.
+        if !gw.hooks.allow(peer) {
+            return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
         }
     } else {
         // `<img src=".../files/{id}?token=…">` cannot send headers.
@@ -244,6 +255,8 @@ mod tests {
             (&p, "designs/read", Design),
             (&p, "designs/revise", Design),
             (&g, "dashboard/stats", Projects),
+            (&g, "marketing/leads", Marketing),
+            (&p, "hooks/meta", Marketing),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");
         }

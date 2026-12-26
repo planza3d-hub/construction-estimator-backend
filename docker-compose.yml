@@ -16,6 +16,7 @@ x-service: &service
     PRICING_URL: http://pricing:8104
     ESTIMATION_URL: http://estimation:8105
     DESIGN_URL: http://design:8106
+    MARKETING_URL: http://marketing:8107
 
 services:
   postgres:
@@ -53,6 +54,14 @@ services:
     environment:
       <<: *env
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  marketing:
+    <<: *service
+    build: { context: backend, args: { SERVICE: marketing-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      <<: *env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
 
 volumes:
   db:

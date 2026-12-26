@@ -26,6 +26,7 @@ members = [
     "services/pricing-service",
     "services/estimation-service",
     "services/design-service",
+    "services/marketing-service",
 ]
 
 [workspace.package]

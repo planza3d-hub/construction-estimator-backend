@@ -36,6 +36,7 @@ impl WithKeys for Keys {
 pub struct AuthUser {
     pub id: Uuid,
     pub role: Role,
+    pub name: String,
     /// The token itself, to call another service as the same user.
     pub token: String,
 }
@@ -49,7 +50,7 @@ impl AuthUser {
     }
     pub fn from_token(keys: &Keys, token: &str) -> Result<Self, ApiError> {
         let c = auth_token::verify(token, &keys.jwt).map_err(|_| ApiError::unauthorized())?;
-        Ok(Self { id: c.sub, role: c.role, token: token.to_string() })
+        Ok(Self { id: c.sub, role: c.role, name: c.name, token: token.to_string() })
     }
 }
 

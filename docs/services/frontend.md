@@ -58,6 +58,7 @@ src/
       estimate/compare/page.tsx  revision compare (?a=&b=)
     (app)/rates/page.tsx     rates admin grid
     (app)/norms/page.tsx     read-only norms book
+    (app)/marketing/         overview, leads, ads, calls, whatsapp, templates, setup
     (app)/settings/page.tsx  profile, theme, API status, users (admin)
   components/
     ui/        primitives: button, input, select, combobox, dialog, sheet, tabs, table, accordion, …
@@ -69,6 +70,7 @@ src/
     plans/     plans list, add-plan dialog, DXF import report, thumbnails
     editor/    SVG plan editor (reducer, viewport, interactions, layers, panels)
     estimate/  KPIs, cost composition, breakdown chart, material table, BOQ, derivation sheet, compare
+    marketing/ lead board and panel, chats, calls, ads, templates, setup
     rates/ norms/ settings/ auth/
   hooks/
     queries.ts       react-query hooks for every resource
