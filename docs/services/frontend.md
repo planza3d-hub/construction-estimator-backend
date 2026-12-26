@@ -142,9 +142,11 @@ An open floor also looks for changes made elsewhere (on returning to the tab and
 
 ## Walkthrough
 
-- Movement, route finding and the guided tour live in `components/design/walkthrough.tsx`; the compass strip, map and labels in `walk-hud.tsx`; they talk through `walk-nav.ts`. All buttons are in one bar, `view-dock.tsx`: panels open above it on request, and it fades while nobody touches it. Do not add fixed boxes over the view.
+- Movement, route finding and the guided tour live in `components/design/walkthrough.tsx`; the on-screen controls in `walk-hud.tsx`; the two talk through `walk-nav.ts`.
 - Rooms without furniture show samples while walking (`lib/design/auto-furnish.ts`). They are never saved and never reach the BOQ. Unnamed rooms stay empty.
 - The view is redrawn only when the camera moves or `scene.userData.redraw` is set (`components/plan3d/realism.tsx`).
+- The toolbar, room bar, room box, map and arrow buttons stay in sight; the user asked for them back after a version that hid them. The room box and the map can be folded, and the bars stay beside the concept panel.
+- Light never switches at once. `RoomProbe` (`room-interior.tsx`) keeps the reflected light of six rooms, photographs the rooms around you while the view stands still (one side at a time, waiting for the graphics card), and `plan3d/light-fade.ts` blends from one to the next. `RoomLights` fades a lamp out before it moves to another room. Ask for shadows with `wantShadows(scene, lamp?)`, never through `gl.shadowMap`.
 - New materials need shaders and pictures on the graphics card. Whoever adds some sets `scene.userData.prepare = true`; the last picture then stays (with "Preparing the 3D view…") until they are ready. Without it the page freezes about a second per shader.
 - Shapes are joined into one mesh per material (`merge.ts`). Furniture of identical storeys is joined once (`SharedMerged`).
 
