@@ -31,8 +31,16 @@ pub fn detect_rooms(plan: &FloorPlan, labels: &[(Point, String)]) -> Vec<Room> {
     let edges = prune_dangling(&nodes, edges);
     let faces = find_faces(&nodes, &edges).0;
 
-    let mut rooms = Vec::new();
-    for (i, (poly_nodes, thick)) in faces.into_iter().enumerate() {
+    let mut rooms: Vec<Room> = Vec::new();
+    // a new room never takes the id or the number of one that is already there
+    let mut ids: HashSet<String> = plan.rooms.iter().map(|r| r.id.clone()).collect();
+    let mut names: HashSet<String> = plan.rooms.iter().map(|r| r.name.clone()).collect();
+    let free = |used: &mut HashSet<String>, prefix: &str| {
+        let v = (1..).map(|n| format!("{prefix}{n}")).find(|v| !used.contains(v)).unwrap();
+        used.insert(v.clone());
+        v
+    };
+    for (poly_nodes, thick) in faces {
         let centre: Vec<Point> = poly_nodes.iter().map(|&n| nodes[n]).collect();
         if signed_area(&centre) < MIN_FACE_AREA {
             continue;
@@ -42,7 +50,7 @@ pub fn detect_rooms(plan: &FloorPlan, labels: &[(Point, String)]) -> Vec<Room> {
             continue;
         }
 
-        let existing = plan.rooms.iter().find(|r| point_in_polygon(centroid(&r.polygon), &centre));
+        let existing = plan.rooms.iter().find(|r| point_in_polygon(centroid(&r.polygon), &centre) && !rooms.iter().any(|done| done.id == r.id));
         // An open-plan space can carry several labels ("LIVING", "DINING"): name it by all of them.
         let mut found: Vec<String> = Vec::new();
         for (_, s) in labels.iter().filter(|(p, _)| point_in_polygon(*p, &centre)) {
@@ -66,6 +74,8 @@ pub fn detect_rooms(plan: &FloorPlan, labels: &[(Point, String)]) -> Vec<Room> {
         let (name, kind) = match (existing, label) {
             // Keep a type the user chose; infer one from the name when it is still "other".
             (Some(r), _) if r.kind != RoomKind::Other => (r.name.clone(), r.kind),
+            // the name we gave it says nothing about its use ("ROOM 1" written on a drawing does)
+            (Some(r), _) if r.name.strip_prefix("Room ").is_some_and(|n| n.parse::<u32>().is_ok()) => (r.name.clone(), RoomKind::Other),
             (Some(r), l) => {
                 let kind = match RoomKind::from_label(&r.name) {
                     RoomKind::Other if l.is_some() => label_kind,
@@ -75,9 +85,10 @@ pub fn detect_rooms(plan: &FloorPlan, labels: &[(Point, String)]) -> Vec<Room> {
                 (r.name.clone(), kind)
             }
             (None, Some(l)) => (l, label_kind),
-            (None, None) => (format!("Room {}", i + 1), RoomKind::Other),
+            (None, None) => (free(&mut names, "Room "), RoomKind::Other),
         };
-        rooms.push(Room { id: existing.map(|r| r.id.clone()).unwrap_or_else(|| format!("r{}", i + 1)), name, kind, polygon: inner });
+        let id = existing.map(|r| r.id.clone()).unwrap_or_else(|| free(&mut ids, "r"));
+        rooms.push(Room { id, name, kind, polygon: inner });
     }
     rooms
 }
@@ -512,6 +523,33 @@ mod tests {
         let a = area(&rooms.iter().find(|r| r.kind == RoomKind::Bedroom).unwrap().polygon);
         assert!((a - 2.35 * 3.8).abs() < 1e-6, "{a}");
         assert_eq!(rooms.iter().find(|r| r.kind == RoomKind::Bedroom).unwrap().name, "BED ROOM");
+    }
+
+    /// A wall drawn through a room, or a room added beside it, never gives two
+    /// rooms the same id or name.
+    #[test]
+    fn new_rooms_get_ids_and_names_of_their_own() {
+        let mut plan = FloorPlan {
+            walls: vec![
+                wall("w1", (0., 0.), (5., 0.), 0.2),
+                wall("w2", (5., 0.), (5., 4.), 0.2),
+                wall("w3", (5., 4.), (0., 4.), 0.2),
+                wall("w4", (0., 4.), (0., 0.), 0.2),
+            ],
+            ..Default::default()
+        };
+        plan.rooms = detect_rooms(&plan, &[]);
+        assert_eq!(plan.rooms.len(), 1);
+        for (id, x) in [("w5", 2.0), ("w6", 3.0), ("w7", 1.0)] {
+            plan.walls.push(wall(id, (x, 0.), (x, 4.), 0.1));
+            let before: Vec<String> = plan.rooms.iter().map(|r| r.id.clone()).collect();
+            plan.rooms = detect_rooms(&plan, &[]);
+            assert_eq!(plan.rooms.len(), before.len() + 1);
+            assert!(plan.rooms.iter().all(|r| r.kind == RoomKind::Other), "{:?}", plan.rooms);
+            let ids: HashSet<&str> = plan.rooms.iter().map(|r| r.id.as_str()).collect();
+            let names: HashSet<&str> = plan.rooms.iter().map(|r| r.name.as_str()).collect();
+            assert_eq!((ids.len(), names.len()), (plan.rooms.len(), plan.rooms.len()), "{:?}", plan.rooms);
+        }
     }
 
     /// Re-detecting rooms keeps names; a room still typed "other" gets its type
