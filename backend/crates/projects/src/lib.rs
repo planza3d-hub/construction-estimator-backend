@@ -167,6 +167,8 @@ pub async fn list(db: &PgPool) -> Result<Vec<ProjectSummary>> {
         .collect()
 }
 
+/// Name, client and status. `updated_at` stays: it says when the building last
+/// changed, and a BOQ older than it is shown as out of date.
 pub async fn update(db: &PgPool, id: Uuid, name: Option<&str>, client: Option<Option<&str>>, status: Option<&str>) -> Result<Project> {
     if let Some(s) = status {
         if !STATUSES.contains(&s) {
@@ -180,8 +182,7 @@ pub async fn update(db: &PgPool, id: Uuid, name: Option<&str>, client: Option<Op
         "UPDATE projects SET
             name = COALESCE($2, name),
             client_name = CASE WHEN $3 THEN $4 ELSE client_name END,
-            status = COALESCE($5, status),
-            updated_at = now()
+            status = COALESCE($5, status)
          WHERE id = $1",
     )
     .bind(id)
