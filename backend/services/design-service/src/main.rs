@@ -4,6 +4,7 @@
 #![cfg_attr(test, recursion_limit = "256")]
 
 mod claude;
+mod front;
 mod words;
 
 use std::time::Duration;
@@ -37,7 +38,7 @@ impl WithKeys for App {
 }
 
 fn router(app: App) -> Router {
-    Router::new().route("/api/v1/designs/status", get(status)).route("/api/v1/designs/read", post(read)).route("/api/v1/designs/revise", post(revise)).route("/api/v1/designs/compare", post(compare)).with_state(app)
+    Router::new().route("/api/v1/designs/status", get(status)).route("/api/v1/designs/read", post(read)).route("/api/v1/designs/revise", post(revise)).route("/api/v1/designs/compare", post(compare)).route("/api/v1/designs/front/read", post(front::read)).route("/api/v1/designs/front/revise", post(front::revise)).route("/api/v1/designs/front/compare", post(front::compare)).with_state(app)
 }
 
 #[tokio::main]

@@ -209,3 +209,26 @@ int_top_marble,Marble kitchen worktop,interiors,sqft,6802,18
 int_top_wood,Solid wood kitchen worktop,interiors,sqft,4418,18
 int_shutter_acrylic,Glossy acrylic shutters (extra over laminate),interiors,sqft,3920,18
 int_shutter_veneer,Wood veneer shutters (extra over laminate),interiors,sqft,4408,18
+fe_stone,Natural stone cladding – front,finishes,sqft,6802,18
+fe_granite,Granite / marble / travertine cladding – front,finishes,sqft,6802,18
+fe_brick,Exposed brick facing,finishes,sqft,6904,18
+fe_wood,Exterior HPL / WPC panels on frame,finishes,sqft,3921,18
+fe_texture,Exterior texture finish,finishes,sqft,3210,18
+fe_metal_panel,ACP panels on frame,finishes,sqft,7606,18
+fe_green,Green wall with planting,finishes,sqft,0602,18
+fe_projection,Projecting frame – blockwork / RCC finished,finishes,sqft,9954,18
+fe_moulding,Bands and mouldings,finishes,m,6810,18
+fe_louvre,Louvres / fins on frame,finishes,sqft,7610,18
+fe_jaali,Jaali screen,finishes,sqft,6810,18
+fe_rail_glass,Toughened glass railing,finishes,m,7007,18
+fe_rail_metal,Metal railing,finishes,m,7308,18
+fe_canopy,RCC canopy finished,finishes,sqft,9954,18
+fe_canopy_glass,Glass canopy on brackets,finishes,sqft,7007,18
+fe_pergola,Pergola,finishes,sqft,7308,18
+fe_roof_tile,Clay-tile roof on frame,finishes,sqft,6905,18
+fe_column,Finished column,finishes,m,6810,18
+fe_dome,Dome / chhatri ready-made,finishes,nos,6810,18
+fe_planter,Planter box with plants,finishes,m,6810,18
+fe_lamp,Outdoor wall light,finishes,nos,9405,18
+fe_strip,Outdoor LED strip with profile,finishes,m,9405,18
+fe_plate,Name plate,finishes,nos,8310,18

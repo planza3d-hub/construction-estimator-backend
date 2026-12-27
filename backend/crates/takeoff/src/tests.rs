@@ -387,3 +387,64 @@ fn a_designed_kitchen_replaces_the_standard_platform() {
     assert!((item(&t, "design-int_top_marble-").quantity - 1.44).abs() < 1e-2);
     assert!(!t.items.iter().any(|x| x.id.starts_with("design-int_top_quartz-")));
 }
+
+/// A front of 5.23 m × 3.45 m to the roof, with 4 m² of stone and 3 lamps.
+fn front(plan: &FloorPlan) -> FrontDesign {
+    let q = |code: &str, quantity: f64| FrontQuantity { code: code.into(), quantity };
+    FrontDesign {
+        made_for: FrontFrame { x: vec![0.0, front_width(std::slice::from_ref(plan), FrontSide::Bottom)], z: vec![0.0, 0.45, 3.45, 4.45] },
+        railing: FrontRailing { style: "glass".into(), color: "#222222".into() },
+        measured: vec![q("fe_stone", 4.0), q("fe_covered", 4.0), q("fe_lamp", 3.0), q("fe_unknown", 9.0)],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_designed_front_is_priced_and_needs_less_paint() {
+    let plain = box_plan();
+    let mut p = box_plan();
+    p.front = Some(front(&p));
+    let (before, t) = (run(&intake(), &[plain]), run(&intake(), &[p]));
+    assert!((item(&t, "front-fe_stone").quantity - 4.0).abs() < 1e-9);
+    assert!((item(&t, "front-fe_lamp").quantity - 3.0).abs() < 1e-9);
+    assert!(t.items.iter().all(|i| i.id != "front-fe_unknown" && i.id != "front-fe_covered"));
+    let saved = item(&before, "paint-ext-").quantity - item(&t, "paint-ext-").quantity;
+    assert!((saved - 4.0).abs() < 1e-6, "{saved}");
+}
+
+#[test]
+fn a_front_grows_with_the_house() {
+    let mut p = box_plan();
+    p.front = Some(front(&p));
+    // 1.046 m wider: 20 % of 5.23 m
+    for w in &mut p.walls {
+        for e in [&mut w.start, &mut w.end] {
+            if e.x > 1.0 {
+                e.x += 1.046;
+            }
+        }
+    }
+    p.rooms = detect_rooms(&p, &[(Point::new(2.5, 2.0), "BED ROOM".into())]);
+    let t = run(&intake(), &[p]);
+    assert!((item(&t, "front-fe_stone").quantity - 4.8).abs() < 1e-6, "{}", item(&t, "front-fe_stone").quantity);
+    assert!((item(&t, "front-fe_lamp").quantity - 3.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_railing_takes_the_place_of_the_balcony_wall() {
+    let mut p = box_plan();
+    for (id, a, b) in [("b1", (1.0, 0.0), (1.0, -1.5)), ("b2", (1.0, -1.5), (3.0, -1.5)), ("b3", (3.0, -1.5), (3.0, 0.0))] {
+        let mut w = wall(id, a, b, 0.115, WallKind::External);
+        w.height = Some(1.0);
+        p.walls.push(w);
+    }
+    p.rooms = detect_rooms(&p, &[(Point::new(2.5, 2.0), "BED ROOM".into()), (Point::new(2.0, -0.8), "BALCONY".into())]);
+    let wall_before = item(&run(&intake(), &[p.clone()]), "mas-external-115").quantity;
+    p.front = Some(front(&p));
+    let t = run(&intake(), &[p.clone()]);
+    let wall_after = t.items.iter().filter(|x| x.id.starts_with("mas-external-115")).map(|x| x.quantity).sum::<f64>();
+    assert!(wall_after < wall_before * 0.2, "{wall_after} of {wall_before}");
+    // the solid one stays
+    p.front.as_mut().unwrap().railing.style = "solid".into();
+    assert!((item(&run(&intake(), &[p]), "mas-external-115").quantity - wall_before).abs() < 1e-9);
+}

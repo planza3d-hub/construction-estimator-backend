@@ -15,6 +15,7 @@ macro_rules! words {
         impl $name {
             #[cfg(test)]
             pub const ALL: &[Self] = &[$(Self::$v),+];
+            #[allow(dead_code)]
             pub fn word(self) -> String {
                 serde_json::to_value(self).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
             }
@@ -51,6 +52,8 @@ words!(Level { Dim, Normal, Bright });
 words!(Mount { Floor, Wall, Ceiling, On });
 words!(Shape { Box, Soft, Cylinder, Cone, Sphere, Ring, Frame, Slats, Grid });
 words!(PartMaterial { Linen, Weave, Boucle, Velvet, Leather, Walnut, Oak, Teak, Paint, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Metal, Rug, Brick, Stone, Gloss, Glass, Mirror, Light });
+pub(crate) use words as word_list;
+
 /// The parts of a design that can be changed on their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -318,7 +321,7 @@ pub struct Reading {
 }
 
 /// `#rrggbb` in lower case, or a neutral colour when it is something else.
-fn colour(s: &str) -> String {
+pub(crate) fn colour(s: &str) -> String {
     let h = s.trim().trim_start_matches('#').to_ascii_lowercase();
     if h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()) { format!("#{h}") } else { "#d8d2c8".into() }
 }

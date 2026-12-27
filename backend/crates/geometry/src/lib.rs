@@ -6,6 +6,7 @@
 
 pub mod analysis;
 pub mod design;
+pub mod front;
 pub mod model;
 pub mod primitives;
 pub mod rooms;
@@ -14,6 +15,7 @@ pub mod validate;
 
 pub use analysis::{FloorMetrics, OpeningMetrics, RoomMetrics, WallMetrics, analyze};
 pub use design::*;
+pub use front::*;
 pub use model::*;
 pub use primitives::Point;
 pub use rooms::{complete_rooms, detect_rooms, guess_room_kinds};

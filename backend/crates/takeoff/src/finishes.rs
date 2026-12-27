@@ -321,6 +321,8 @@ pub(crate) fn plaster_and_paint(ctx: &Ctx, st: &Storey, acc: &mut Acc) {
     if external > 0.0 {
         let ep = f.exterior_paint();
         let prod = &pnorm.exterior[&ep];
+        // stone, wood and the like on the front need no paint
+        let external = (external - crate::front::covered(ctx)).max(external * 0.2);
         acc.push(
             BoqItem::new(format!("paint-ext-{pid}"), WorkHead::Painting, format!("Exterior: primer + {} ({} coats)", ep.label(), prod.coats), fl.clone(), external, Unit::M2, Confidence::Derived,
                 Derivation::new("external plaster area").input("area", external, "m²"))

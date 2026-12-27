@@ -265,6 +265,9 @@ async fn home(State(s): State<App>, _c: InternalCall, Path(id): Path<Uuid>) -> A
         for d in plan.get_mut("designs").and_then(Value::as_array_mut).into_iter().flatten() {
             d["references"] = json!([]);
         }
+        if let Some(f) = plan.get_mut("front").and_then(Value::as_object_mut) {
+            f.insert("references".into(), json!([]));
+        }
     }
     let intake = serde_json::to_value(&p.intake).map_err(ApiError::internal)?;
     let intake = json!({ "building": intake["building"], "structure": intake["structure"], "finishes": intake["finishes"] });

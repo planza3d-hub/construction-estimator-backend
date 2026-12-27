@@ -7,6 +7,7 @@
 
 mod frame;
 mod finishes;
+mod front;
 mod interiors;
 mod library;
 mod materials;
@@ -307,6 +308,8 @@ impl<'a> Ctx<'a> {
 
 /// Run the full takeoff.
 pub fn compute(i: &ProjectIntake, n: &NormsBook, r: &Resolved, plans: &[FloorPlan]) -> Takeoff {
+    let railed = front::with_railings(plans);
+    let plans = railed.as_deref().unwrap_or(plans);
     let st = structure::design(i, n, r, plans);
     // Columns laid out automatically stand in the walls just like drawn ones,
     // so they are taken out of the masonry too.
@@ -337,6 +340,7 @@ pub fn compute(i: &ProjectIntake, n: &NormsBook, r: &Resolved, plans: &[FloorPla
         interiors::per_storey(&ctx, st, &mut acc);
     }
     finishes::roof_and_parapet(&ctx, &mut acc);
+    front::items(&ctx, &mut acc);
     services::building_level(&ctx, &mut acc, &mut issues);
     library::notes(&ctx, &mut issues);
 

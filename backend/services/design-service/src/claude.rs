@@ -108,7 +108,7 @@ impl Picture {
         Some(Self { bytes, media })
     }
 
-    fn block(self) -> BetaContentBlockParam {
+    pub(crate) fn block(self) -> BetaContentBlockParam {
         BetaImageBlockParam::from_bytes(self.bytes, self.media).into()
     }
 }
@@ -120,8 +120,12 @@ pub struct Answer<T> {
 }
 
 async fn ask<T: DeserializeOwned + JsonSchema>(client: &Client, content: Vec<BetaContentBlockParam>, effort: BetaEffortLevel) -> Result<Answer<T>, ApiError> {
+    ask_as(client, SYSTEM, content, effort).await
+}
+
+pub(crate) async fn ask_as<T: DeserializeOwned + JsonSchema>(client: &Client, system: &'static str, content: Vec<BetaContentBlockParam>, effort: BetaEffortLevel) -> Result<Answer<T>, ApiError> {
     let params = MessageCreateParams::new(MODEL, [BetaMessageParam::user(content)], 20000)
-        .system(SYSTEM)
+        .system(system)
         .output_config(BetaOutputConfig::new().effort(effort))
         // when a safety check declines by mistake, another Claude model answers
         .add_beta("server-side-fallback-2026-07-01")
@@ -131,7 +135,7 @@ async fn ask<T: DeserializeOwned + JsonSchema>(client: &Client, content: Vec<Bet
     let cost = (u.input_tokens as f64 * PRICE.0 + u.output_tokens as f64 * PRICE.1) / 1e6;
     tracing::info!(input = u.input_tokens, output = u.output_tokens, cost_usd = cost, stop = ?reply.message.stop_reason, "Claude answered");
     if matches!(reply.message.stop_reason, Some(BetaStopReason::Refusal)) {
-        return Err(ApiError::validation("Claude declined to read these pictures. Try other pictures of the room."));
+        return Err(ApiError::validation("Claude declined to read these pictures. Try other pictures."));
     }
     let value = reply.parsed_output.map_err(|e| {
         tracing::error!(error = %e, "reply did not match the description format");
@@ -158,7 +162,7 @@ fn explain(e: CallError) -> ApiError {
     ApiError::new(status, code, text)
 }
 
-fn text(s: impl Into<String>) -> BetaContentBlockParam {
+pub(crate) fn text(s: impl Into<String>) -> BetaContentBlockParam {
     BetaContentBlockParam::text(s.into())
 }
 
