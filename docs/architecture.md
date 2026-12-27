@@ -11,7 +11,7 @@ changing the frontend.
                            ├─ pricing     :8104 ── rates
                            ├─ estimation  :8105    (stores nothing)
                            ├─ design      :8106    (stores nothing) ── Claude API
-                           ├─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, Sarvam, Claude API
+                           ├─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, YouTube, Google AI, Sarvam, Claude API
                            ├─ works       :8108 ── wrk_* tables
                            └─ planner     :8109    (stores nothing) ── Claude API
 ```
@@ -89,6 +89,18 @@ graphics card) and notifications.
   goes through it; automatic sending is off until an admin turns it on.
 - All outside addresses can be replaced (`META_API_URL`, `GOOGLE_ADS_URL`,
   `SARVAM_URL`, …) to test without real accounts.
+- **Create (posts and videos).** `director.rs` asks Claude for words, looks and
+  scenes; `studio.rs` keeps designs and files and makes AI photos, clips and voices;
+  `channels.rs` talks to Facebook, Instagram and YouTube; `publish.rs` is the queue.
+- All words on a picture are drawn as real text in the browser
+  (`frontend/src/lib/studio/draw.ts`), never by a picture AI. So every script is
+  correct and every word can be changed. Fonts: Anek and Noto Serif.
+- Videos are made in the browser: `film.ts` (H.264 and AAC with WebCodecs),
+  `mp4.ts` (file format), `sound.ts` (our own music). No video program is needed.
+- A post is sent once. Before the step that makes it public, `last_step` is stored;
+  if the answer never comes, the post becomes `unsure` and a person decides.
+- Instagram fetches pictures itself, so they need `PUBLIC_API_URL`. Videos are sent directly.
+- AI photos, clips and voices carry a label, on the picture and at the network.
 - `example.rs` holds the sample data shown before anything is connected. Samples are
   never called or messaged and leave with the first real lead or campaign.
 

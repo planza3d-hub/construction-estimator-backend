@@ -78,11 +78,16 @@ pub async fn google_key(s: &App, a: &Account) -> Got<String> {
     {
         return Ok(t);
     }
-    let v = s.remote.google_token(&[("grant_type", "refresh_token"), ("client_id", a.get("client_id")), ("client_secret", a.key("client_secret")), ("refresh_token", a.key("refresh_token"))]).await?;
-    let t = v["access_token"].as_str().unwrap_or("").to_string();
-    let secs = v["expires_in"].as_i64().unwrap_or(3600) - 120;
+    let (t, secs) = fresh_google_key(s, a).await?;
     *s.google.lock().await = Some((t.clone(), Utc::now() + Duration::seconds(secs)));
     Ok(t)
+}
+
+/// The key and the seconds it lasts. YouTube has a sign-in of its own.
+pub async fn fresh_google_key(s: &App, a: &Account) -> Got<(String, i64)> {
+    let v = s.remote.google_token(&[("grant_type", "refresh_token"), ("client_id", a.get("client_id")), ("client_secret", a.key("client_secret")), ("refresh_token", a.key("refresh_token"))]).await?;
+    let t = v["access_token"].as_str().unwrap_or("").to_string();
+    Ok((t, v["expires_in"].as_i64().unwrap_or(3600) - 120))
 }
 
 pub async fn sync_leads(s: &App, provider: &str) -> Got<usize> {
@@ -250,6 +255,18 @@ pub async fn check(s: &App, provider: &str, config: &mut Value, secret: &Value) 
         }
         "sarvam" => {
             s.remote.sarvam_calls(config, key("api_key"), Utc::now() - Duration::minutes(5)).await?;
+        }
+        "pictures" => {
+            s.remote.gemini_check(key("api_key")).await?;
+        }
+        "voice" => {
+            // the only way to ask whether the key works; costs a few paise
+            s.remote.speak(key("api_key"), "Hi", "en-IN", "priya").await?;
+        }
+        "youtube" => {
+            let a = Account { config: config.clone(), secret: secret.clone(), status: String::new() };
+            let (t, _) = fresh_google_key(s, &a).await?;
+            config["channel"] = json!(s.remote.channel(&t).await?);
         }
         "google" => {
             let a = Account { config: config.clone(), secret: secret.clone(), status: String::new() };

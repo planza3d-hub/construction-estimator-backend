@@ -44,6 +44,11 @@ pub struct Settings {
     pub cities: String,
     pub price_note: String,
     pub language: String,
+    /// Drawn into every picture and video.
+    pub logo: Option<uuid::Uuid>,
+    pub brand_color: String,
+    pub brand_accent: String,
+    pub rera: String,
     pub team: Vec<Member>,
     /// Give each new lead to the next person of the team.
     pub share_leads: bool,
@@ -97,6 +102,10 @@ impl Default for Settings {
             cities: String::new(),
             price_note: String::new(),
             language: "Hindi".into(),
+            logo: None,
+            brand_color: "#17384f".into(),
+            brand_accent: "#f2b33d".into(),
+            rera: String::new(),
             team: vec![],
             share_leads: false,
             calls_declared: false,
@@ -153,6 +162,10 @@ impl Settings {
         }
         if self.sequence.len() > 8 || self.sequence.iter().any(|s| !(1..=90).contains(&s.after_days)) || self.sequence.windows(2).any(|w| w[0].after_days >= w[1].after_days) {
             return Err("Follow-up messages need rising days between 1 and 90.".into());
+        }
+        let hex = |c: &str| c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit());
+        if !hex(&self.brand_color) || !hex(&self.brand_accent) || self.rera.chars().count() > 120 {
+            return Err("One of the company colours or the RERA number is not valid.".into());
         }
         if self.team.iter().any(|m| m.name.trim().is_empty()) {
             return Err("Every team member needs a name.".into());

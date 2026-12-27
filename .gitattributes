@@ -1,0 +1,2 @@
+# The database checks these files byte for byte.
+backend/migrations/*.sql text eol=lf

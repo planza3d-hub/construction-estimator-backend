@@ -55,7 +55,9 @@ port and the addresses of the others. Railway makes the secrets itself.
 8. **Reading photos and AI writing (optional):** add `ANTHROPIC_API_KEY` to `design`,
    `marketing` and `planner` > Variables.
 9. **Marketing:** redeploy `marketing` once the public address exists, then connect
-   the accounts in the app under Marketing > Setup.
+   the accounts in the app under Marketing > Set up. Instagram pictures work only
+   with the public address. For YouTube add `<web address>/api/v1/hooks/google/callback`
+   as redirect address at Google.
 
 Check: `https://<web address>/api/v1/health` must say `"status":"ok"` with every
 service `true`.
@@ -78,6 +80,8 @@ records it prints. Also add the domain to `web` in `railway.ts`
 - **Do not run two copies of `projects`:** its disk can belong to one only, and an
   update makes uploads unavailable for a moment.
 - **Do not run two copies of `marketing`:** both would do the background work.
+- Photos and finished videos of Marketing are stored in Postgres. Finished files leave
+  30 days after they are posted; watch the size of the database.
 - Changing `INTERNAL_KEY` makes the saved marketing accounts unreadable; connect them again.
 - With an own domain, put it in `PUBLIC_API_URL` and `CORS_ORIGINS` of `marketing`.
 - The gateway counts sign-in attempts in memory, so keep one copy of it.

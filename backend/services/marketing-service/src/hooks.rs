@@ -186,16 +186,23 @@ pub struct Back {
 /// The user comes back from Google's sign-in page.
 pub async fn google_back(State(s): State<App>, Query(q): Query<Back>) -> Redirect {
     let done = |r: &str| Redirect::to(&format!("{}/marketing/setup?google={r}", s.web_app));
-    let Ok(Some(a)) = load(&s, "google").await else { return done("failed") };
-    if q.code.is_empty() || !same(&q.state, a.key("state")) {
-        return done("failed");
+    // ads and YouTube each have a sign-in; the state tells which one comes back
+    let mut found = None;
+    for p in ["google", "youtube"] {
+        if let Ok(Some(a)) = load(&s, p).await
+            && !q.code.is_empty()
+            && same(&q.state, a.key("state"))
+        {
+            found = Some((p, a));
+        }
     }
+    let Some((provider, a)) = found else { return done("failed") };
     let back = s.google_back();
     let form = [("grant_type", "authorization_code"), ("code", q.code.as_str()), ("client_id", a.get("client_id")), ("client_secret", a.key("client_secret")), ("redirect_uri", back.as_str())];
     let token = match s.remote.google_token(&form).await {
         Ok(v) => v["refresh_token"].as_str().unwrap_or("").to_string(),
         Err(f) => {
-            accounts::failed(&s, "google", &f).await;
+            accounts::failed(&s, provider, &f).await;
             return done("failed");
         }
     };
@@ -203,7 +210,7 @@ pub async fn google_back(State(s): State<App>, Query(q): Query<Back>) -> Redirec
         return done("failed");
     }
     let (mut config, secret) = (a.config.clone(), json!({ "client_secret": a.key("client_secret"), "refresh_token": token }));
-    let choice = accounts::check(&s, "google", &mut config, &secret).await;
+    let choice = accounts::check(&s, provider, &mut config, &secret).await;
     let status = match &choice {
         Ok(None) => "connected",
         Ok(Some(c)) => {
@@ -212,11 +219,11 @@ pub async fn google_back(State(s): State<App>, Query(q): Query<Back>) -> Redirec
         }
         Err(_) => "pending",
     };
-    if accounts::save(&s, "google", &config, &secret, status).await.is_err() {
+    if accounts::save(&s, provider, &config, &secret, status).await.is_err() {
         return done("failed");
     }
     if let Err(f) = &choice {
-        accounts::failed(&s, "google", f).await;
+        accounts::failed(&s, provider, f).await;
     }
     done(match (choice, status) {
         (Err(_), _) => "failed",

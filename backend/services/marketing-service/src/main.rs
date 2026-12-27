@@ -4,12 +4,16 @@
 //! until an account is connected and a person sends or switches it on.
 
 mod accounts;
+mod channels;
 mod claude;
+mod director;
 mod example;
 mod hooks;
+mod publish;
 mod remote;
 mod rules;
 mod store;
+mod studio;
 mod vault;
 mod work;
 
@@ -94,6 +98,7 @@ async fn main() -> anyhow::Result<()> {
         claude,
     };
     work::start(app.clone());
+    publish::start(app.clone());
     let m = "/api/v1/marketing";
     let p = |x: &str| format!("{m}/{x}");
     let hooks = Router::new()
@@ -102,6 +107,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/hooks/google/callback", get(hooks::google_back))
         .route("/api/v1/hooks/sarvam/{id}/{key}", post(hooks::sarvam))
         .route("/api/v1/hooks/lead/{key}", post(hooks::lead))
+        .route("/api/v1/hooks/media/{id}/{key}", get(studio::public_media))
         .layer(DefaultBodyLimit::max(1024 * 1024));
     let router = Router::new()
         .route(&p("overview"), get(overview))
@@ -131,6 +137,7 @@ async fn main() -> anyhow::Result<()> {
         .route(&p("connections/{provider}"), post(connect).delete(disconnect))
         .route(&p("sync"), post(sync))
         .route(&p("example"), post(load_example).delete(remove_example))
+        .merge(studio::routes())
         .merge(hooks)
         .with_state(app);
     service_kit::serve("marketing", "MARKETING_PORT", 8107, router).await
@@ -1004,12 +1011,18 @@ async fn connections(State(s): State<App>, u: AuthUser) -> ApiResult<Json<Value>
     Ok(Json(out))
 }
 
-const PARTS: [(&str, &[&str], &[&str]); 4] = [
+const PARTS: [(&str, &[&str], &[&str]); 7] = [
     ("meta", &["account_id", "page_id"], &["token", "app_secret"]),
     ("whatsapp", &["account_id", "number_id"], &["token", "app_secret"]),
     ("google", &["client_id", "customer_id", "manager_id"], &["client_secret"]),
     ("sarvam", &["org_id", "workspace_id", "app_id", "app_version", "connection_id", "agent_phone"], &["api_key"]),
+    ("pictures", &[], &["api_key"]),
+    ("voice", &[], &["api_key"]),
+    ("youtube", &["client_id"], &["client_secret"]),
 ];
+
+const ADS: &str = "https://www.googleapis.com/auth/adwords";
+const YOUTUBE: &str = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly";
 
 /// Saves an account after asking it whether the key works. A key left empty
 /// keeps the saved one.
@@ -1038,24 +1051,31 @@ async fn connect(State(s): State<App>, u: AuthUser, Path(provider): Path<String>
             secret = json!({ "token": m.key("token"), "app_secret": m.key("app_secret") });
         }
     }
+    if *name == "youtube" && secret["client_secret"] == "" {
+        // the same Google Cloud project serves both
+        if let Some(g) = load(&s, "google").await.map_err(wrong)? {
+            config["client_id"] = json!(g.get("client_id"));
+            secret["client_secret"] = json!(g.key("client_secret"));
+        }
+    }
     if *name == "meta" && !config["account_id"].as_str().unwrap_or("").is_empty() && !config["account_id"].as_str().unwrap_or("").starts_with("act_") {
         config["account_id"] = json!(format!("act_{}", config["account_id"].as_str().unwrap_or("")));
     }
-    let empty = hidden.iter().any(|k| secret[*k] == "") || (*name == "whatsapp" && config["account_id"] == "") || (*name == "google" && config["client_id"] == "") || (*name == "sarvam" && open.iter().any(|k| config[*k] == ""));
+    let empty = hidden.iter().any(|k| secret[*k] == "") || (*name == "whatsapp" && config["account_id"] == "") || (matches!(*name, "google" | "youtube") && config["client_id"] == "") || (*name == "sarvam" && open.iter().any(|k| config[*k] == ""));
     if empty {
         return Err(ApiError::validation("Fill in all the fields first."));
     }
     if *name == "sarvam" {
         config["agent_phone"] = json!(rules::phone(config["agent_phone"].as_str().unwrap_or("")).or_else(|| Some(value("agent_phone").replace(' ', "")).filter(|p| p.len() > 6)).ok_or_else(|| ApiError::validation("The phone number of the assistant is not complete."))?);
     }
-    if *name == "google" {
+    if matches!(*name, "google" | "youtube") {
         let keep = old.as_ref().filter(|a| a.get("client_id") == config["client_id"] && a.key("client_secret") == secret["client_secret"].as_str().unwrap_or("")).map(|a| a.key("refresh_token").to_string()).filter(|t| !t.is_empty());
         let Some(token) = keep else {
             // first the user signs in at Google; the rest follows when they come back
             let state = vault::random_word();
             secret["state"] = json!(state);
             accounts::save(&s, name, &config, &secret, "pending").await.map_err(wrong)?;
-            return Ok(Json(json!({ "go": s.remote.google_login(config["client_id"].as_str().unwrap_or(""), &s.google_back(), &state) })));
+            return Ok(Json(json!({ "go": s.remote.google_login(config["client_id"].as_str().unwrap_or(""), &s.google_back(), &state, if *name == "youtube" { YOUTUBE } else { ADS }) })));
         };
         secret["refresh_token"] = json!(token);
     }

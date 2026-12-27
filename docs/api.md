@@ -228,11 +228,29 @@ All under `/marketing`. Changing anything needs `sales`, `estimator` or `admin`;
 | GET · POST · DELETE | `/templates`, `/templates/{id}`, `/templates/{id}/submit` | Message texts · send one to WhatsApp for approval |
 | POST | `/write` | Texts, translations and ad scripts from Claude |
 | GET · PUT | `/settings` | Company, calling hours, automatic work |
-| GET · POST · DELETE | `/connections`, `/connections/{provider}` | `meta`, `whatsapp`, `google`, `sarvam` |
+| GET · POST · DELETE | `/connections`, `/connections/{provider}` | `meta`, `whatsapp`, `google`, `sarvam`, `youtube`, `pictures` (Google AI), `voice` (Sarvam speech) |
 | POST | `/sync` | Fetch news now |
 | POST · DELETE | `/example` | Sample data |
 
-Addresses for the outside services, without a user token: `/hooks/meta`, `/hooks/google`, `/hooks/google/callback`, `/hooks/sarvam/{id}/{key}` and `/hooks/lead/{key}` (the website form).
+### Posts and videos ("Create")
+
+All under `/marketing/studio`. A design is JSON (`Design` in `frontend/src/lib/studio/types.ts`); the browser draws it.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/plan` | A wish in any language → suggestions, or the scenes of a video |
+| POST | `/change` | Change the open design in words; `not_possible` says what could not be done |
+| POST | `/translate` · `/ideas` · `/review` | Another language · ideas for posts · reads the finished pages once more |
+| GET · POST · DELETE | `/pieces`, `/pieces/{id}`, `/pieces/{id}/cover` | Saved designs |
+| GET · POST · DELETE | `/media`, `/media/{id}`, `/media/{id}/small` | Photos, clips, logos, finished files |
+| POST | `/picture` · `/clip` · `/voice` | AI photo · film clip · spoken text. These cost money at Google or Sarvam |
+| GET | `/targets` | Which accounts can take a post, and why not |
+| GET · POST | `/posts` | List · post now or at a time (`at`) |
+| PATCH · DELETE | `/posts/{id}` | Another time, or post again · cancel |
+
+`status` of a post: `waiting`, `posting`, `posted`, `failed`, `unsure`. `unsure` means the connection broke after the last step was sent; it is never sent again by itself.
+
+Addresses for the outside services, without a user token: `/hooks/media/{id}/{key}` (Instagram fetches a picture there), `/hooks/meta`, `/hooks/google`, `/hooks/google/callback`, `/hooks/sarvam/{id}/{key}` and `/hooks/lead/{key}` (the website form).
 
 ## Plan maker (planner service)
 

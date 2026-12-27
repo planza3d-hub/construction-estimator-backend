@@ -90,8 +90,12 @@ pub struct AdviceStep {
 }
 
 async fn ask<T: DeserializeOwned + JsonSchema>(client: &Client, text: String, effort: BetaEffortLevel) -> Result<T, ApiError> {
-    let params = MessageCreateParams::new(MODEL, [BetaMessageParam::user(vec![BetaContentBlockParam::text(text)])], 8000)
-        .system(SYSTEM)
+    ask_as(client, SYSTEM, vec![BetaContentBlockParam::text(text)], effort, 8000).await
+}
+
+pub async fn ask_as<T: DeserializeOwned + JsonSchema>(client: &Client, system: &'static str, content: Vec<BetaContentBlockParam>, effort: BetaEffortLevel, max: i64) -> Result<T, ApiError> {
+    let params = MessageCreateParams::new(MODEL, [BetaMessageParam::user(content)], max)
+        .system(system)
         .output_config(BetaOutputConfig::new().effort(effort))
         .add_beta("server-side-fallback-2026-07-01")
         .fallbacks(BetaFallbacksParam::Default);

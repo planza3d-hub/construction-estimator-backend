@@ -20,14 +20,20 @@ pub struct Fault {
 
 pub type Got<T> = Result<T, Fault>;
 
-fn fault(text: impl Into<String>) -> Fault {
+pub fn fault(text: impl Into<String>) -> Fault {
     Fault { text: text.into(), access: false, again: false }
 }
 
 #[derive(Clone)]
 pub struct Remote {
-    http: web::Client,
+    pub http: web::Client,
     meta: String,
+    pub meta_upload: String,
+    pub gemini: String,
+    pub picture_model: String,
+    pub film_model: String,
+    pub speech: String,
+    pub youtube: String,
     google: String,
     google_token: String,
     google_login: String,
@@ -74,7 +80,7 @@ pub struct CallEnd {
     pub variables: Value,
 }
 
-fn s(v: &Value) -> String {
+pub fn s(v: &Value) -> String {
     match v {
         Value::String(x) => x.clone(),
         Value::Number(x) => x.to_string(),
@@ -101,6 +107,12 @@ impl Remote {
         Ok(Self {
             http: web::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(60)).redirect(web::redirect::Policy::none()).build()?,
             meta: url("META_API_URL", "https://graph.facebook.com/v27.0"),
+            meta_upload: url("META_UPLOAD_URL", "https://rupload.facebook.com"),
+            gemini: url("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta"),
+            picture_model: url("PICTURE_MODEL", "gemini-nano-banana-3"),
+            film_model: url("FILM_MODEL", "gemini-omni-1.2-flash"),
+            speech: url("SARVAM_SPEECH_URL", "https://api.sarvam.ai"),
+            youtube: url("YOUTUBE_URL", "https://youtube.googleapis.com"),
             google: url("GOOGLE_ADS_URL", "https://googleads.googleapis.com/v26"),
             google_token: url("GOOGLE_TOKEN_URL", "https://www.googleapis.com/oauth2/v3/token"),
             google_login: url("GOOGLE_LOGIN_URL", "https://accounts.google.com/o/oauth2/v2/auth"),
@@ -108,7 +120,7 @@ impl Remote {
         })
     }
 
-    async fn send(&self, who: &str, req: RequestBuilder) -> Got<Value> {
+    pub async fn send(&self, who: &str, req: RequestBuilder) -> Got<Value> {
         let res = req.send().await.map_err(|e| {
             tracing::warn!(who, error = %e.without_url(), "not reachable");
             Fault { again: true, ..fault(format!("{who} could not be reached. It will be tried again.")) }
@@ -123,7 +135,12 @@ impl Remote {
 
     // ── Meta ──
 
-    fn graph(&self, m: Method, path: &str, token: &str) -> RequestBuilder {
+    /// `v27.0`, as the upload addresses repeat it.
+    pub fn meta_version(&self) -> &str {
+        self.meta.rsplit('/').next().unwrap_or_default()
+    }
+
+    pub fn graph(&self, m: Method, path: &str, token: &str) -> RequestBuilder {
         self.http.request(m, format!("{}/{path}", self.meta)).bearer_auth(token)
     }
 
@@ -242,8 +259,8 @@ impl Remote {
 
     // ── Google Ads ──
 
-    pub fn google_login(&self, client: &str, back: &str, state: &str) -> String {
-        let q = [("client_id", client), ("redirect_uri", back), ("response_type", "code"), ("scope", "https://www.googleapis.com/auth/adwords"), ("access_type", "offline"), ("prompt", "consent"), ("state", state)];
+    pub fn google_login(&self, client: &str, back: &str, state: &str, scope: &str) -> String {
+        let q = [("client_id", client), ("redirect_uri", back), ("response_type", "code"), ("scope", scope), ("access_type", "offline"), ("prompt", "consent"), ("state", state)];
         web::Url::parse_with_params(&self.google_login, q).map(String::from).unwrap_or_default()
     }
 
@@ -345,7 +362,7 @@ impl Remote {
 
 const LEAD_FIELDS: &str = "id,created_time,campaign_id,platform,field_data";
 
-fn explain(who: &str, status: StatusCode, body: &Value) -> Fault {
+pub fn explain(who: &str, status: StatusCode, body: &Value) -> Fault {
     let e = if body.is_array() { &body[0]["error"] } else { &body["error"] };
     let said = [&e["error_user_msg"], &e["message"], &body["error_description"], &body["detail"][0]["msg"], &body["detail"]].into_iter().map(s).find(|t| !t.is_empty()).unwrap_or_default();
     let code = e["code"].as_i64().unwrap_or(0);
@@ -354,7 +371,7 @@ fn explain(who: &str, status: StatusCode, body: &Value) -> Fault {
     if status == StatusCode::UNAUTHORIZED || (code == 190 && who != "Google Ads") || e == "invalid_grant" {
         return Fault { access: true, ..fault(format!("{who} no longer accepts the key. Connect the account again. {said}").trim_end().to_string()) };
     }
-    let busy = status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error() || (who == "Meta" && matches!(code, 4 | 17 | 32 | 613 | 80000..=80014));
+    let busy = status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error() || (matches!(who, "Meta" | "Facebook" | "Instagram") && matches!(code, 4 | 17 | 32 | 613 | 80000..=80014));
     if busy {
         return Fault { again: true, ..fault(format!("{who} is busy at the moment. It will be tried again.")) };
     }
