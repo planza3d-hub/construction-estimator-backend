@@ -255,7 +255,7 @@ Addresses for the outside services, without a user token: `/hooks/media/{id}/{ke
 
 ## Plan maker (planner service)
 
-All under `/planner`. Lengths in metres, areas in m². `Brief` is in `crates/planner/src/brief.rs`; missing fields get usual values.
+All under `/planner`. Lengths in metres, areas in m². `Brief` is in `crates/planner/src/brief.rs`; missing fields get usual values. `built_up` is the wanted area of all floors together, open terraces not counted; rooms are sized to reach it, and a choice says so when they cannot.
 
 | Method | Path | Body | Response |
 |---|---|---|---|

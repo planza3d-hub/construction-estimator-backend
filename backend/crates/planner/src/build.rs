@@ -5,7 +5,7 @@
 use geometry::{Annotation, AnnotationKind, FloorPlan, Opening, OpeningKind, PlacedObject, PlanSource, Point, Room, SourceKind, Wall, WallKind, detect_rooms};
 
 use crate::brief::{Brief, Parking};
-use crate::engine::{Floor, INNER, LANDING, OUTER, R, STEP, landing};
+use crate::engine::{Floor, INNER, LANDING, OUTER, R, STEP, landing, windows_in};
 use crate::program::{K, LIFT_W, STAIR_W, Spec};
 use crate::vastu::{Dir, dir_of};
 
@@ -416,13 +416,21 @@ impl Drawing<'_> {
                     let sill = if k == K::Kitchen { 1.05 } else { 0.75 };
                     let high = 2.1 - sill;
                     let mut left = area * 0.115 / high;
+                    let sides: Vec<Piece> = sides
+                        .iter()
+                        .flat_map(|p| {
+                            let n = windows_in(p.len());
+                            let l = p.len() / n as f64;
+                            (0..n).map(move |i| Piece { lo: p.lo + l * i as f64, hi: p.lo + l * (i + 1) as f64, ..*p })
+                        })
+                        .collect();
                     // twice: a door may leave free wall on both sides of it
                     for (nth, p) in sides.iter().chain(&sides).copied().enumerate() {
                         if nth > 1.min(sides.len() - 1) && left <= 0.0 {
                             break;
                         }
                         let want = ((left.max(0.9) * 1.15) / 0.3).ceil() * 0.3;
-                        let want = want.min(if matches!(k, K::Living | K::LivingDining) { 2.7 } else { 1.8 }).min((p.len() - 0.3).max(0.6));
+                        let want = want.min(if matches!(k, K::Living | K::LivingDining) { 2.7 } else if area > 20.0 { 2.4 } else { 1.8 }).min((p.len() - 0.3).max(0.6));
                         if let Some(w) = self.put(p, OpeningKind::Window, want, 0.6, high, sill, Put::Middle) {
                             left -= w;
                         }

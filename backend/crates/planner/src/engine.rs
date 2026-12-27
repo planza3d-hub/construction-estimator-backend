@@ -433,6 +433,14 @@ impl Tally {
     }
 }
 
+/// How much vastu counts against room shapes and corridors.
+const VASTU: f32 = 1.8;
+
+/// Windows side by side in an outer wall of this length.
+pub fn windows_in(l: f64) -> usize {
+    ((l / 3.3) as usize).clamp(1, 3)
+}
+
 /// Depth of the strip in front of the first step.
 pub const LANDING: f32 = 0.9;
 
@@ -736,7 +744,9 @@ impl Floor<'_> {
             for (l, ok) in out.iter().zip(self.light) {
                 if ok && *l > 0.9 {
                     light = light.max(*l);
-                    glass += (l - 0.75).clamp(0.0, 2.4);
+                    // a long wall takes several windows
+                    let parts = windows_in(*l as f64) as f32;
+                    glass += parts * (l / parts - 0.75).clamp(0.0, 2.4);
                     faces += 1;
                 }
             }
@@ -815,9 +825,9 @@ impl Floor<'_> {
                     Thing::Parking | Thing::Store | Thing::Utility | Thing::Open => 2.0,
                     _ => 4.0,
                 };
-                t.like(weight * (1.0 - v));
+                t.like(VASTU * weight * (1.0 - v));
                 if v < 0.35 {
-                    t.like(weight * 1.2);
+                    t.like(VASTU * weight * 1.2);
                 }
             }
         }

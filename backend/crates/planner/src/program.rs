@@ -386,6 +386,57 @@ pub fn most_area(f: &[Spec]) -> f32 {
     f.iter().map(|s| s.max_a * 0.9).sum::<f32>() * WALLS
 }
 
+/// How far a room follows when the client wants a larger home than the rooms
+/// usually need, and where it stops being comfortable (m²).
+fn stretch(k: K) -> Option<(f32, f32)> {
+    Some(match k {
+        K::Living | K::Family => (1.3, 56.0),
+        K::LivingDining => (1.3, 78.0),
+        K::Dining => (1.0, 32.0),
+        K::Kitchen => (0.8, 26.0),
+        K::Master => (1.1, 42.0),
+        K::Bed => (0.95, 31.0),
+        K::Bath => (0.55, 10.0),
+        K::Common => (0.4, 7.0),
+        K::Pooja => (0.6, 9.0),
+        K::Study => (0.85, 22.0),
+        K::Utility => (0.6, 10.0),
+        K::Store => (0.5, 9.0),
+        K::Passage => (0.7, 20.0),
+        K::Sitout => (0.8, 20.0),
+        K::Balcony => (0.7, 13.0),
+        K::Core | K::Parking | K::Terrace => return None,
+    })
+}
+
+/// Rooms of a floor sized for a wanted floor area: the living rooms take more
+/// of it than the bathrooms. Never makes a room smaller.
+pub fn grow(f: &mut [Spec], area: f32) {
+    let sized = |s: &Spec, by: f32| match stretch(s.k) {
+        Some((share, cap)) => (s.target * (1.0 + share * by)).min(cap.max(s.target)),
+        None => s.target,
+    };
+    let total = |by: f32| f.iter().map(|s| sized(s, by)).sum::<f32>() * WALLS;
+    if total(0.0) >= area {
+        return;
+    }
+    let (mut lo, mut hi) = (0.0f32, 12.0f32);
+    for _ in 0..24 {
+        let mid = (lo + hi) / 2.0;
+        if total(mid) < area { lo = mid } else { hi = mid }
+    }
+    for s in f.iter_mut() {
+        s.target = sized(s, lo);
+        let cap = stretch(s.k).map_or(s.max_a, |x| x.1);
+        s.max_a = s.max_a.max((s.target * 1.4).min(cap));
+    }
+}
+
+/// The largest floor these rooms fill without becoming halls.
+pub fn comfortable_most(f: &[Spec]) -> f32 {
+    f.iter().map(|s| stretch(s.k).map_or(s.target, |x| x.1.max(s.target))).sum::<f32>() * WALLS
+}
+
 /// Fills an upper floor that needs less room than the one below with an open terrace.
 pub fn fill(f: &mut Vec<Spec>, b: &Brief, area: f32) {
     let spare = area - f.iter().map(|s| s.target * 1.18).sum::<f32>() * WALLS;
