@@ -657,7 +657,10 @@ impl Floor<'_> {
                 let need = if self.lift { STAIR_W + LIFT_W } else { STAIR_W };
                 let mut m = [0.0f32; 3];
                 m[0] = (need - across).max(0.0) / need * 2.0 + (STAIR_L - along).max(0.0) / STAIR_L * 2.0;
-                m[1] = if m[0] > 0.0 { 0.0 } else { 3.0 * (across - need - 0.3).max(0.0) + 3.0 * (along - STAIR_L - 0.5).max(0.0) };
+                // ground beside the stairs is lost. A little is normal on a narrow
+                // plot; more than that must not become the hall of a large house
+                let lost = |over: f32| 3.0 * over.max(0.0) + 6.0 * (over - 1.0).max(0.0).powi(2);
+                m[1] = if m[0] > 0.0 { 0.0 } else { lost(across - need - 0.3) + lost(along - STAIR_L - 0.5) };
                 let inside = (0..n).filter(|j| reach(*j)).map(|j| (landing(r[c], e, r[j]), r[c].gap(r[j]))).fold((0.0f32, 9.0f32), |a, b| (a.0.max(b.0), a.1.min(b.1)));
                 m[2] = if self.ground && self.home_per_floor {
                     // people upstairs must not come through this home

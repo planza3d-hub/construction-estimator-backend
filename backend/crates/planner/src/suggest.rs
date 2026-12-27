@@ -149,12 +149,16 @@ fn jobs(b: &Brief, set: &Setbacks, compact: bool) -> (Vec<Job>, Option<Want>) {
                         continue;
                     }
                     let room = room.max(least);
-                    let cosy = prog.floors.iter().map(|f| comfortable_most(f)).fold(0.0, f32::max) as f64;
-                    let wish = b.built_up.map(|a| (a / b.floors as f64).min(cosy));
+                    // the ground floor sets the size of the house: what the floors
+                    // above do not need becomes an open terrace. The size asked for
+                    // is tried too, as far as any floor can use it.
+                    let cosy = comfortable_most(&prog.floors[0]) as f64;
+                    let widest = prog.floors.iter().map(|f| comfortable_most(f)).fold(0.0, f32::max) as f64;
+                    let wish = b.built_up.map(|a| (a / b.floors as f64).min(widest));
                     let mut areas: Vec<f64> = match wish {
                         // rooms that need more than was asked may take it: better than no plan
                         Some(a) if a < usual * 0.98 => vec![a.clamp(least, room), ((a + usual) / 2.0).clamp(least, room), usual.clamp(least, room)],
-                        Some(a) => vec![a.clamp(least, room)],
+                        Some(a) => vec![a.min(cosy).clamp(least, room), a.clamp(least, room)],
                         None => vec![usual.clamp(least, room), (usual * 1.18).min(most).clamp(least, room), (usual * 0.88).max(least * 1.06).min(room)],
                     };
                     areas.sort_by(f64::total_cmp);
@@ -478,6 +482,12 @@ pub fn suggest_with(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -
         tried: 0,
         left_out: None,
     };
+    // Tests run side by side, and a search uses every core until its time is up:
+    // one after the other, or they starve each other and fail by chance.
+    #[cfg(test)]
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    #[cfg(test)]
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let until = Instant::now() + LIMIT;
     if let Some(s) = from {
         revise(b, &set, s, seed, until, &mut out);
@@ -487,10 +497,20 @@ pub fn suggest_with(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -
         out.advice.push(Advice { text: "The change did not fit into this layout, so here are new ones with it.".into(), change: None });
     }
     let mut tight = false;
+    // a change that did not fit has used up its time: new layouts get their own
+    let until = if from.is_some() { Instant::now() + LIMIT } else { until };
     let mut found = both(b, &set, seed, effort, until, &mut out.tried, &mut tight);
+    // a slow computer gets through fewer layouts: look on while there is no plan
+    // of the wanted size yet
+    let off = |c: &Choice| b.built_up.is_some_and(|a| (c.built_up / a - 1.0).abs() > 0.03);
+    if !tight && Instant::now() > until && found.iter().all(off) {
+        found.extend(both(b, &set, seed ^ 0x5bd1_e995, effort, Instant::now() + LIMIT * 2 / 3, &mut out.tried, &mut tight));
+        found.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+    }
     let mut used = b.clone();
     if found.is_empty() {
         // leave out what is easiest to miss, and say so
+        let until = until.max(Instant::now() + LIMIT / 3);
         for (less, words) in easier(b) {
             if Instant::now() > until {
                 break;

@@ -74,7 +74,7 @@ graphics card) and notifications.
 - `FloorPlan.north` says how far north is turned; the compass, the side names and the
   vastu zones all follow from it.
 - The form asks for the size of the home right after the plot and suggests three sizes, rooms and parking for it (`homeSizes`, `roomsFor` in `frontend/src/lib/planner.ts`). What the user sets by hand is kept.
-- `cargo run --release -p planner --example size -- E` tries many plots facing east and compares the area asked for with the area given.
+- `cargo run --release -p planner --example size -- E` tries many plots facing east, compares the area asked for with the area given, and names rooms that came out far too large.
 - `cargo run --release -p planner --example changes -- 30 40 2 3` (width, depth, floors, bedrooms) tries every "bigger" and "move".
 
 ## Marketing
