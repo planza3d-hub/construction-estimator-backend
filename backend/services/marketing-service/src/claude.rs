@@ -93,9 +93,9 @@ async fn ask<T: DeserializeOwned + JsonSchema>(client: &Client, text: String, ef
     ask_as(client, SYSTEM, vec![BetaContentBlockParam::text(text)], effort, 8000).await
 }
 
-pub async fn ask_as<T: DeserializeOwned + JsonSchema>(client: &Client, system: &'static str, content: Vec<BetaContentBlockParam>, effort: BetaEffortLevel, max: i64) -> Result<T, ApiError> {
+pub async fn ask_as<T: DeserializeOwned + JsonSchema>(client: &Client, system: impl Into<String>, content: Vec<BetaContentBlockParam>, effort: BetaEffortLevel, max: i64) -> Result<T, ApiError> {
     let params = MessageCreateParams::new(MODEL, [BetaMessageParam::user(content)], max)
-        .system(system)
+        .system(system.into())
         .output_config(BetaOutputConfig::new().effort(effort))
         .add_beta("server-side-fallback-2026-07-01")
         .fallbacks(BetaFallbacksParam::Default);

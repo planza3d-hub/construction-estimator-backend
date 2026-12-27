@@ -239,6 +239,7 @@ All under `/marketing/studio`. A design is JSON (`Design` in `frontend/src/lib/s
 | Method | Path | Does |
 |---|---|---|
 | POST | `/plan` | A wish in any language → suggestions, or the scenes of a video |
+| POST | `/compose` | The free design of `now`: every photo, light and word placed by Claude as lines of markup. With `pages` (drawn pictures) and `faults` (measured) Claude judges and improves it. `only`: these scenes |
 | POST | `/change` | Change the open design in words; `not_possible` says what could not be done |
 | POST | `/translate` · `/ideas` · `/review` | Another language · ideas for posts · reads the finished pages once more |
 | GET · POST · DELETE | `/pieces`, `/pieces/{id}`, `/pieces/{id}/cover` | Saved designs |

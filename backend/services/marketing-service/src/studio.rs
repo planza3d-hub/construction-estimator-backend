@@ -18,7 +18,7 @@ use uuid::Uuid;
 use crate::accounts::{self, ready};
 use crate::director::{self, Change, Job, Photo, Plan};
 use crate::rules::{self, india};
-use crate::{App, about_company, audit, settings, vault, writer, wrong};
+use crate::{App, about_company, art, audit, settings, vault, writer, wrong};
 
 pub fn routes() -> Router<App> {
     let p = |x: &str| format!("/api/v1/marketing/studio/{x}");
@@ -30,6 +30,7 @@ pub fn routes() -> Router<App> {
         .route(&p("pieces/{id}"), get(piece).delete(delete_piece))
         .route(&p("pieces/{id}/cover"), get(cover))
         .route(&p("plan"), post(plan))
+        .route(&p("compose"), post(compose))
         .route(&p("change"), post(change))
         .route(&p("translate"), post(translate))
         .route(&p("ideas"), post(ideas))
@@ -277,6 +278,9 @@ struct Choice {
     media: Option<Uuid>,
     #[serde(default)]
     about: String,
+    /// A ready-made photo as base64 JPEG, when its look matters.
+    #[serde(default)]
+    jpeg: String,
 }
 
 #[derive(Deserialize)]
@@ -299,9 +303,15 @@ struct Ask {
     /// Finished pages as base64 JPEG, for the check; for a change the page the user sees.
     #[serde(default)]
     pages: Vec<String>,
-    /// Their words.
+    /// Their words; for a composition the facts about colours and sender.
     #[serde(default)]
     words: String,
+    /// What the web app measured in the drawn design.
+    #[serde(default)]
+    faults: String,
+    /// Compose only these scenes.
+    #[serde(default)]
+    only: Vec<usize>,
 }
 
 const MAX_PHOTOS: usize = 24;
@@ -314,7 +324,7 @@ impl Ask {
         if wish_needed && self.wish.trim().chars().count() < 3 {
             return Err(ApiError::validation("Say in a few words what you would like."));
         }
-        if self.wish.chars().count() > 2000 || self.photos.len() > MAX_PHOTOS || self.words.len() > 20_000 {
+        if self.wish.chars().count() > 2000 || self.photos.len() > MAX_PHOTOS || self.words.len() + self.faults.len() > 20_000 {
             return Err(ApiError::validation("This is too much at once. Use a shorter text or fewer photos."));
         }
         Ok(())
@@ -329,7 +339,7 @@ impl Ask {
         for c in &self.photos {
             let about: String = c.about.chars().take(300).collect();
             out.push(match c.media {
-                None => Photo { about: format!("READY-MADE photo, described: {about}"), jpeg: None },
+                None => Photo { about: format!("READY-MADE photo, described: {about}"), jpeg: jpeg(&c.jpeg) },
                 Some(id) => {
                     let row: Option<(String, Option<Vec<u8>>)> = sqlx::query_as("SELECT origin, small FROM mkt_media WHERE id = $1 AND kind = 'image'").bind(id).fetch_optional(&s.db).await.map_err(wrong)?;
                     let (origin, small) = row.ok_or_else(|| ApiError::validation("One of the photos was deleted. Choose the photos again."))?;
@@ -339,6 +349,10 @@ impl Ask {
         }
         Ok(out)
     }
+}
+
+fn jpeg(b64: &str) -> Option<Vec<u8>> {
+    STANDARD.decode(b64).ok().filter(|p| sniff(p).is_some_and(|k| k.1 == "image/jpeg"))
 }
 
 fn today() -> String {
@@ -357,11 +371,23 @@ async fn plan(State(s): State<App>, u: AuthUser, Json(b): Json<Ask>) -> ApiResul
     Ok(Json(director::plan(c, &b.job(&company, &day), &b.photos(&s).await?).await?))
 }
 
+/// The free design of one version. With `pages`: the next round, after looking at them.
+async fn compose(State(s): State<App>, u: AuthUser, Json(b): Json<Ask>) -> ApiResult<Json<art::Art>> {
+    let (c, _, day) = prepare(&s, &u, &b, false).await?;
+    let now = b.now.as_ref().ok_or_else(|| ApiError::bad_request("the design is missing"))?;
+    let design = art::words(&now.version).map_err(ApiError::internal)?;
+    let job = b.job("", &day);
+    let only: Vec<usize> = b.only.iter().copied().filter(|i| *i < now.version.scenes.len()).collect();
+    let v = art::Canvas { job: &job, design: &design, facts: &b.words, scenes: now.version.scenes.len(), only: &only };
+    let (photos, pages) = (b.photos(&s).await?, b.pages.iter().take(8).filter_map(|p| jpeg(p)).collect::<Vec<_>>());
+    Ok(Json(if pages.is_empty() { art::compose(c, &v, &photos).await? } else { art::improve(c, &v, &photos, &pages, &b.faults).await? }))
+}
+
 async fn change(State(s): State<App>, u: AuthUser, Json(b): Json<Ask>) -> ApiResult<Json<Change>> {
     let (c, company, day) = prepare(&s, &u, &b, true).await?;
     let now = b.now.as_ref().ok_or_else(|| ApiError::bad_request("the design is missing"))?;
     let now = serde_json::to_string(now).map_err(ApiError::internal)?;
-    let seen = b.pages.first().and_then(|p| STANDARD.decode(p).ok()).filter(|p| sniff(p).is_some_and(|k| k.1 == "image/jpeg"));
+    let seen = b.pages.first().and_then(|p| jpeg(p));
     Ok(Json(director::change(c, &b.job(&company, &day), &now, &b.photos(&s).await?, b.scene, seen.as_deref()).await?))
 }
 
@@ -378,7 +404,7 @@ async fn ideas(State(s): State<App>, u: AuthUser, Json(b): Json<Ask>) -> ApiResu
 
 async fn review(State(s): State<App>, u: AuthUser, Json(b): Json<Ask>) -> ApiResult<Json<director::Review>> {
     let (c, company, day) = prepare(&s, &u, &b, false).await?;
-    let pages: Vec<Vec<u8>> = b.pages.iter().take(8).filter_map(|p| STANDARD.decode(p).ok()).filter(|p| sniff(p).is_some_and(|k| k.1 == "image/jpeg")).collect();
+    let pages: Vec<Vec<u8>> = b.pages.iter().take(8).filter_map(|p| jpeg(p)).collect();
     if pages.is_empty() {
         return Err(ApiError::bad_request("the pictures are missing"));
     }

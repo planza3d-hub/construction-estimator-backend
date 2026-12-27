@@ -95,6 +95,12 @@ graphics card) and notifications.
 - All words on a picture are drawn as real text in the browser
   (`frontend/src/lib/studio/draw.ts`), never by a picture AI. So every script is
   correct and every word can be changed. Fonts: Anek and Noto Serif.
+- **Free designs.** `/plan` understands the wish (purpose, sender, everything that
+  must be in it) and writes words and ideas. `/compose` (`art.rs`, with the handbook
+  and worked examples) places every element. The browser draws it (`art.ts`,
+  `effects.ts`), measures contrast, overlaps and cut words (`inspect`), and sends the
+  picture and the faults back to be improved (`artist.ts`). One request per scene, so
+  none runs into the time limit. If it fails, the ready-made layouts remain.
 - Videos are made in the browser: `film.ts` (H.264 and AAC with WebCodecs),
   `mp4.ts` (file format), `sound.ts` (our own music). No video program is needed.
 - A post is sent once. Before the step that makes it public, `last_step` is stored;

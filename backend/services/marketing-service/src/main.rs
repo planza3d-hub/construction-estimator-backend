@@ -4,6 +4,7 @@
 //! until an account is connected and a person sends or switches it on.
 
 mod accounts;
+mod art;
 mod channels;
 mod claude;
 mod director;
@@ -82,7 +83,7 @@ async fn main() -> anyhow::Result<()> {
     let keys = service_kit::init()?;
     let db = database::connect("marketing", 8).await?;
     store::first_run(&db).await?;
-    let claude = if env_or("ANTHROPIC_API_KEY", "").is_empty() { None } else { Some(ClientBuilder::from_env().timeout(Wait::from_secs(120)).total_timeout(Wait::from_secs(170)).build()?) };
+    let claude = if env_or("ANTHROPIC_API_KEY", "").is_empty() { None } else { Some(ClientBuilder::from_env().timeout(Wait::from_secs(175)).total_timeout(Wait::from_secs(190)).build()?) };
     let public = Some(env_or("PUBLIC_API_URL", "").trim_end_matches('/').to_string()).filter(|u| u.starts_with("https://") && !u.starts_with("https:///"));
     let app = App {
         projects: ServiceClient::new("projects", "PROJECTS_URL", "http://127.0.0.1:8102", &keys)?,
