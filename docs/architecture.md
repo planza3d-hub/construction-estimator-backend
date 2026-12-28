@@ -199,6 +199,13 @@ colour ("Gaussian splats") that can be looked at from any side. `visit-builder`:
 3. sets the home upright and to size. The size comes from the height a phone is
    held at; one measured length in the app corrects it,
 4. trains the blobs on the graphics card (Brush) and packs them (`.spz`).
+5. keeps the film's own pictures in two sizes (`s-`, `l-….jpg`) and works out from
+   the blobs how far away everything in each picture is (`d-….deep`).
+
+What the visitor sees are those pictures, bent into 3D by their distances
+(`photos.ts`): sharp as the film. The blobs only fill what no picture reaches.
+Whoever stands still glides the last bit to where the picture was taken. Homes
+built before this have no pictures: they show the blobs alone until built again.
 
 The browser draws them with Spark on three.js (`frontend/src/components/visits`).
 A visitor can go only where the film went, because nothing else was seen.

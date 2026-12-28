@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use anyhow::Context;
+use futures_util::TryStreamExt;
 use serde_json::{Value, json};
 
 use crate::frames::{self, Film, Shot};
@@ -13,7 +14,7 @@ use crate::math::{len, sub};
 use crate::model::Part;
 use crate::post::{Job, Post};
 use crate::tools::{Tools, command, run};
-use crate::{Told, splats};
+use crate::{Told, deep, photos, splats};
 
 /// What is going on, for the person who waits.
 pub struct Now(Mutex<(String, f64)>);
@@ -67,7 +68,7 @@ pub async fn build(t: &Tools, post: &Post, job: &Job, dir: &Path, now: &Now) -> 
     let copy = watch(t, &film, dir);
     let shots = async { frames::take(t, &film, &images, per_second, q.pixels, |k| now.set("Choosing the sharpest pictures", 0.02 + k * 0.08)).await };
     let (shots, copy) = tokio::join!(shots, copy);
-    let shots = shots?;
+    let (shots, rate) = shots?;
     copy?;
     if shots.len() < 14 {
         return Err(Told::new("Nothing moves in this video. Walk slowly through the home and film while walking."));
@@ -78,6 +79,11 @@ pub async fn build(t: &Tools, post: &Post, job: &Job, dir: &Path, now: &Now) -> 
     let sum: usize = parts.iter().map(|(_, p)| p.len()).sum();
     tracing::info!(pictures = shots.len(), placed = sum, parts = parts.len(), "the way is known");
 
+    // the film's own pictures, large: they are what the visitor sees
+    let placed: Vec<String> = parts.iter().flat_map(|(_, p)| p.names()).map(str::to_string).collect();
+    now.set("Preparing the clear pictures", 0.34);
+    photos::take(t, &film, dir, &placed, rate).await?;
+
     let mut out = Vec::new();
     let mut done = 0.0;
     for (i, (model, part)) in parts.iter().enumerate() {
@@ -85,7 +91,7 @@ pub async fn build(t: &Tools, post: &Post, job: &Job, dir: &Path, now: &Now) -> 
         let from = 0.35 + done * 0.6;
         let step = if parts.len() > 1 { format!("Building the home in 3D, part {} of {}", i + 1, parts.len()) } else { "Building the home in 3D".to_string() };
         now.set(&step, from);
-        out.push(train(t, &q, dir, i, model, part, &times, |k| now.set(&step, from + k * share * 0.6)).await?);
+        out.push(train(t, &q, dir, i, model, part, &placed, &times, |k| now.set(&step, from + k * share * 0.6)).await?);
         done += share;
     }
 
@@ -107,6 +113,9 @@ pub async fn build(t: &Tools, post: &Post, job: &Job, dir: &Path, now: &Now) -> 
         let name = format!("part-{i}.spz");
         post.send(job.run, &dir.join(&name), &name).await?;
     }
+    let names: Vec<String> = placed.iter().flat_map(|n| photos::files(n)).collect();
+    // many small files: a few at a time, or a far-away machine waits more than it sends
+    futures_util::stream::iter(names.iter().map(Ok)).try_for_each_concurrent(6, |n| async move { post.send(job.run, &dir.join(n), n).await }).await?;
     post.send(job.run, &dir.join("watch.mp4"), "watch.mp4").await?;
     Ok(json!({
         "v": job.run.simple().to_string()[..8], "seconds": film.seconds, "pictures": shots.len(), "placed": sum,
@@ -190,7 +199,11 @@ async fn places(t: &Tools, q: &Quality, dir: &Path, pictures: usize, now: &Now) 
         let mut c = t.colmap("model_converter");
         c.arg("--input_path").arg(flat.join("sparse")).arg("--output_path").arg(&text).args(["--output_type", "TXT"]);
         run(c, &dir.join("text.log")).await?;
-        let p = Part::read(&text)?;
+        let mut p = Part::read(&text)?;
+        let mut c = t.colmap("model_converter");
+        c.arg("--input_path").arg(&d).arg("--output_path").arg(&text).args(["--output_type", "TXT"]);
+        run(c, &dir.join("text.log")).await?;
+        p.film_lens(&text.join("cameras.txt"))?;
         std::fs::remove_dir_all(&text)?;
         if p.len() >= FEWEST.min(pictures / 4).max(8) {
             parts.push((flat, p));
@@ -205,7 +218,7 @@ async fn places(t: &Tools, q: &Quality, dir: &Path, pictures: usize, now: &Now) 
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn train(t: &Tools, q: &Quality, dir: &Path, i: usize, model: &Path, part: &Part, times: &HashMap<String, f64>, mut tell: impl FnMut(f64)) -> anyhow::Result<Value> {
+async fn train(t: &Tools, q: &Quality, dir: &Path, i: usize, model: &Path, part: &Part, all: &[String], times: &HashMap<String, f64>, mut tell: impl FnMut(f64)) -> anyhow::Result<Value> {
     let steps = (part.len() * q.each).clamp(q.steps.0, q.steps.1) / 1000 * 1000;
     let out = dir.join(format!("train-{i}"));
     std::fs::create_dir_all(&out)?;
@@ -261,10 +274,16 @@ async fn train(t: &Tools, q: &Quality, dir: &Path, i: usize, model: &Path, part:
     let (scale, shift) = (s.scale, s.shift);
     let packed = tokio::task::spawn_blocking(move || splats::pack(&ply, &spz, scale, shift, 1, keep)).await??;
     let _ = std::fs::remove_dir_all(&out);
+    let spz = dir.join(format!("part-{i}.spz"));
+    let far = photos::Deep::new(dir, &spz, part, all)?;
+    for from in (0..far.len()).step_by(64) {
+        tokio::task::block_in_place(|| far.some(from..from + 64, t.threads))?;
+        tokio::task::yield_now().await;
+    }
     let (fov, shape) = part.view();
     let turn = crate::math::quat(&s.turn).map(|v| (v * 1e6).round() / 1e6);
     tracing::info!(part = i, points = packed.count, bytes = packed.bytes, steps, upright = s.clear, "part is ready");
-    Ok(json!({ "file": format!("part-{i}.spz"), "count": packed.count, "bytes": packed.bytes, "turn": turn, "fov": fov, "shape": shape, "path": part.path(&s, times) }))
+    Ok(json!({ "file": format!("part-{i}.spz"), "count": packed.count, "bytes": packed.bytes, "turn": turn, "fov": fov, "shape": shape, "lens": { "flat": part.flat(), "film": part.film() }, "deep": [deep::W, deep::H], "path": part.path(&s, times) }))
 }
 
 /// Pictures along the way: for the title, the rooms and the reader.

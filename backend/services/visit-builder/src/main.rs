@@ -4,9 +4,11 @@
 //! It has no port and no database; it asks `visits-service` for work, does it
 //! with ffmpeg, COLMAP and Brush, and brings the files back.
 
+mod deep;
 mod frames;
 mod math;
 mod model;
+mod photos;
 mod post;
 mod splats;
 mod tools;

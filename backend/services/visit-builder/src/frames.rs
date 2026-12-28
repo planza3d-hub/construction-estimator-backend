@@ -112,8 +112,9 @@ pub struct Shot {
     pub light: f64,
 }
 
-/// `per_second` pictures of at most `size` pixels into `dir`.
-pub async fn take(t: &Tools, film: &Film, dir: &Path, per_second: f64, size: u32, mut tell: impl FnMut(f64)) -> anyhow::Result<Vec<Shot>> {
+/// `per_second` pictures of at most `size` pixels into `dir`. Also says how many
+/// pictures a second the names count.
+pub async fn take(t: &Tools, film: &Film, dir: &Path, per_second: f64, size: u32, mut tell: impl FnMut(f64)) -> anyhow::Result<(Vec<Shot>, f64)> {
     let raw = dir.with_file_name("raw");
     std::fs::create_dir_all(&raw)?;
     std::fs::create_dir_all(dir)?;
@@ -176,7 +177,7 @@ pub async fn take(t: &Tools, film: &Film, dir: &Path, per_second: f64, size: u32
     if !shots.is_empty() && shots.iter().map(|s| s.light).sum::<f64>() / (shots.len() as f64) < 22.0 {
         return Err(Told::new("The video is too dark. Please film in the daytime with the curtains open and all lights on."));
     }
-    Ok(shots)
+    Ok((shots, rate))
 }
 
 #[cfg(test)]
