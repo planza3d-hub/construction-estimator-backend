@@ -18,6 +18,7 @@ You help an architect's office in India. A client describes the house they want,
 You turn the words into settings of a plan maker. The settings now are given as JSON; every length in it is in metres and every area in square metres. \
 Return only what the words ask to change; leave everything else null or empty. \
 Convert feet, inches, yards, gaj, guntha, cents, grounds and square feet yourself. 1 gaj = 0.8361 m², 1 cent = 40.47 m², 1 guntha = 101.17 m², 1 ground = 222.97 m². \
+'40 feet road' is road_width. FAR or FSI given as 175 means 1.75. \
 A size like 30x40 is the width along the road by the depth, in feet unless said otherwise. A plot given only as an area keeps the proportion of the present plot. \
 BHK: 3BHK = 3 bedrooms with hall and kitchen; if bathrooms are not named, leave them null. G+1 = 2 floors, G+2 = 3, duplex = 2 floors and one home. \
 'Facing east' means the road, and so the front of the house, is on the east side of the plot. \
@@ -36,6 +37,12 @@ pub struct Changes {
     pub plot_width: Option<f64>,
     pub plot_depth: Option<f64>,
     pub facing: Option<Dir>,
+    /// Width of the road in front, metres.
+    pub road_width: Option<f64>,
+    /// Floor area ratio (FAR, FSI) the client was told is allowed, for example 1.75.
+    pub far: Option<f64>,
+    /// Largest ground coverage allowed, %.
+    pub cover: Option<f64>,
     pub floors: Option<u32>,
     pub home_per_floor: Option<bool>,
     pub bedrooms: Option<u32>,
@@ -75,11 +82,14 @@ impl Changes {
             ($($f:ident),*) => { $(if let Some(v) = self.$f { b.$f = v; })* };
         }
         take!(plot_width, plot_depth, facing, floors, home_per_floor, bedrooms, bathrooms, ground_bedroom, parking, vastu, dining, pooja, study, utility, store, family, sitout, lift, balconies, roof_stairs);
+        b.road_width = self.road_width.or(b.road_width);
+        b.far = self.far.or(b.far);
+        b.cover = self.cover.or(b.cover);
         if self.built_up.is_some() {
             b.built_up = self.built_up;
         }
         if [self.front_space, self.back_space, self.left_space, self.right_space].iter().any(Option::is_some) {
-            let s = b.setbacks.unwrap_or_else(|| planner::rules::usual(&b.state_code, &b.city, b.plot_width, b.plot_depth, b.floors, b.facing).setbacks);
+            let s = b.setbacks.unwrap_or_else(|| planner::rules::usual(&b.state_code, &b.city, b.plot_width, b.plot_depth, b.floors, b.facing, b.road_width).setbacks);
             b.setbacks = Some(Setbacks {
                 front: self.front_space.unwrap_or(s.front),
                 back: self.back_space.unwrap_or(s.back),

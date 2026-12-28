@@ -21,8 +21,9 @@ use serde_json::{Value, json};
 use service_kit::{ApiError, ApiResult, AuthUser, Do, Keys, WithKeys};
 use tokio::sync::Semaphore;
 
-/// Searches at the same time; each one uses most of the processor.
-const AT_ONCE: usize = 2;
+/// One search at a time: each has a few seconds and uses most of the processor.
+/// Two together find less, on narrow plots sometimes nothing.
+const AT_ONCE: usize = 1;
 const MAX_WORDS: usize = 1500;
 
 #[derive(Clone)]
@@ -71,6 +72,8 @@ struct Place {
     plot_depth: f64,
     floors: u32,
     facing: Dir,
+    #[serde(default)]
+    road_width: Option<f64>,
 }
 
 /// The usual open space for a plot, to fill in the form.
@@ -79,7 +82,7 @@ async fn rules(_u: AuthUser, Json(p): Json<Place>) -> ApiResult<Json<Usual>> {
     if let Some(e) = b.problem() {
         return Err(ApiError::validation(e));
     }
-    Ok(Json(usual(&p.state_code, &p.city, p.plot_width, p.plot_depth, p.floors, p.facing)))
+    Ok(Json(usual(&p.state_code, &p.city, p.plot_width, p.plot_depth, p.floors, p.facing, p.road_width)))
 }
 
 #[derive(Deserialize)]
@@ -95,7 +98,7 @@ struct Ask {
 
 async fn suggest(State(s): State<App>, u: AuthUser, Json(a): Json<Ask>) -> ApiResult<Json<Suggestion>> {
     u.require(Do::Projects)?;
-    let _turn = tokio::time::timeout(Duration::from_secs(60), s.turn.acquire())
+    let _turn = tokio::time::timeout(Duration::from_secs(100), s.turn.acquire())
         .await
         .map_err(|_| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "planner_busy", "Many plans are being made right now. Try again in a minute."))?
         .map_err(ApiError::internal)?;

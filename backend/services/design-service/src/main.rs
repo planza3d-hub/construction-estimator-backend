@@ -68,6 +68,8 @@ struct Form {
     wish: String,
     /// Their earlier requests for this room, one per line.
     earlier: String,
+    /// Colours measured in the pictures, one block for each.
+    tones: String,
 }
 
 /// Characters of a request; plenty for a paragraph.
@@ -91,6 +93,7 @@ impl Form {
                 "design" => f.design = part.text().await?.chars().take(120_000).collect(),
                 "wish" => f.wish = part.text().await?.trim().chars().take(MAX_WISH).collect(),
                 "earlier" => f.earlier = part.text().await?.trim().chars().take(2 * MAX_WISH).collect(),
+                "tones" => f.tones = part.text().await?.trim().chars().take(12_000).collect(),
                 _ => {}
             }
         }
@@ -134,7 +137,7 @@ async fn read(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Jso
     u.require(Do::Projects)?;
     let claude = client(&s)?;
     let f = Form::read(mp).await?;
-    let a = claude::read(claude, f.images, &f.room, &f.wish).await?;
+    let a = claude::read(claude, f.images, &f.tones, &f.room, &f.wish).await?;
     if !a.value.is_interior {
         return Err(ApiError::validation("These pictures do not show the inside of a room. Upload photos or a video of an interior."));
     }
@@ -154,12 +157,11 @@ async fn revise(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<J
     }
     let old = sent_design(&f.design)?;
     let a = claude::revise(claude, f.images, f.views, &f.room, &serde_json::to_string(&old).map_err(ApiError::internal)?, &f.earlier, &f.wish).await?;
-    let mut r = a.value;
-    let ideas = std::mem::take(&mut r.design.ideas);
-    let design = words::merge(&old, r.design.into_design(), &r.changed, &r.removed);
+    let r = a.value;
+    let design = r.patch.apply(&old);
     // it may only say it changed something when it did
     let changes = if design == old { Vec::new() } else { r.changes };
-    Ok(Json(Reply { design, not_covered: r.not_possible, differences: Vec::new(), changes, ideas, cost_usd: a.cost }))
+    Ok(Json(Reply { design, not_covered: r.not_possible, differences: Vec::new(), changes, ideas: r.ideas, cost_usd: a.cost }))
 }
 
 async fn compare(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<Json<Reply>> {
@@ -171,11 +173,15 @@ async fn compare(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult<
     }
     // only the design itself goes out, in the known form
     let design = sent_design(&f.design)?;
-    let a = claude::compare(claude, f.images, f.views, &serde_json::to_string(&design).map_err(ApiError::internal)?).await?;
-    let mut reading = a.value.corrected;
-    let not_covered = std::mem::take(&mut reading.not_covered);
-    let ideas = std::mem::take(&mut reading.ideas);
-    Ok(Json(Reply { design: reading.into_design(), not_covered, differences: a.value.differences, changes: Vec::new(), ideas, cost_usd: a.cost }))
+    let mut shown = serde_json::to_string(&design).map_err(ApiError::internal)?;
+    if !f.wish.is_empty() {
+        shown.push_str(&format!("\n\nThe customer had asked for:\n<wishes>\n{}\n</wishes>\nWhere a wish differs from the reference, the wish counts and must stay fulfilled", f.wish));
+    }
+    let a = claude::compare(claude, f.images, f.views, &f.tones, &shown).await?;
+    let corrected = a.value.patch.apply(&design);
+    // nothing really corrected: it matches as well as it can
+    let differences = if corrected == design { Vec::new() } else { a.value.differences };
+    Ok(Json(Reply { design: corrected, not_covered: a.value.not_covered, differences, changes: Vec::new(), ideas: Vec::new(), cost_usd: a.cost }))
 }
 
 #[cfg(test)]
@@ -222,12 +228,13 @@ mod tests {
     async fn pictures_become_a_design() {
         let api = MockHttpClient::new();
         api.push_message(BetaMessage::mock(reading().to_string()));
-        let a = claude::read(&api.client(), vec![picture(), picture()], "5.3 × 5.0 m, 2.85 m high", "").await.unwrap_or_else(|e| panic!("{}", e.message));
+        let a = claude::read(&api.client(), vec![picture(), picture()], "#aabbcc #ddeeff", "5.3 × 5.0 m, 2.85 m high", "").await.unwrap_or_else(|e| panic!("{}", e.message));
         let sent = api.last_request().json();
         assert_eq!(sent["model"], "claude-opus-5-6");
-        assert_eq!(sent["output_config"]["effort"], "high");
+        assert_eq!(sent["output_config"]["effort"], "medium");
         assert_eq!(sent["output_config"]["format"]["type"], "json_schema");
         assert_eq!(sent["fallbacks"], "default");
+        assert!(sent.to_string().contains("#aabbcc #ddeeff"));
         assert_eq!(sent["messages"][0]["content"].as_array().unwrap().iter().filter(|b| b["type"] == "image").count(), 2);
         let d = a.value.into_design();
         assert_eq!(d.wall.color, "#efe7da");
@@ -242,43 +249,65 @@ mod tests {
     async fn a_wrong_answer_is_an_error_not_a_design() {
         let api = MockHttpClient::new();
         api.push_message(BetaMessage::mock("I see a nice room"));
-        assert!(claude::read(&api.client(), vec![picture()], "", "").await.is_err());
+        assert!(claude::read(&api.client(), vec![picture()], "", "", "").await.is_err());
     }
 
     #[tokio::test]
     async fn words_alone_make_a_kitchen() {
         let api = MockHttpClient::new();
         api.push_message(BetaMessage::mock(kitchen().to_string()));
-        let a = claude::read(&api.client(), vec![], "Kitchen, 2.8 × 3.6 m", "italian kitchen in walnut").await.unwrap_or_else(|e| panic!("{}", e.message));
+        let a = claude::read(&api.client(), vec![], "", "Kitchen, 2.8 × 3.6 m", "italian kitchen in walnut").await.unwrap_or_else(|e| panic!("{}", e.message));
         let sent = api.last_request().json().to_string();
         assert!(sent.contains("italian kitchen in walnut") && !sent.contains("Reference pictures:"));
         let k = a.value.into_design().kitchen.expect("kitchen");
         assert_eq!((k.lower_finish.material.as_str(), k.upper.as_str(), k.counter.material.as_str()), ("walnut", "glass", "marble_white"));
     }
 
-    /// Claude may repaint the whole room in its answer; only what it lists as changed counts.
+    fn patch(with: Value) -> Value {
+        let mut p = json!({ "summary": "Changed.", "wall": [], "feature": [], "floor": [], "ceiling": [], "light": [], "curtain": [], "accent_color": [], "furniture": [], "storage": [], "custom": [], "moves": [], "kitchen": [], "kitchen_parts": [], "removed": [] });
+        p.as_object_mut().unwrap().extend(with.as_object().unwrap().clone());
+        p
+    }
+
+    fn apply(old: &RoomDesign, with: Value) -> RoomDesign {
+        serde_json::from_value::<Patch>(patch(with)).unwrap().apply(old)
+    }
+
+    /// Claude may repaint the whole kitchen in its answer; only what it lists as changed counts.
     #[tokio::test]
     async fn a_request_changes_only_what_it_names() {
         let old = serde_json::from_value::<Reading>(kitchen()).unwrap().into_design();
-        let mut new = kitchen();
-        new["wall_color"] = json!("#ff0000");
-        new["kitchen"]["upper"] = json!("shelves");
-        new["kitchen"]["lower_finish"] = json!({ "material": "matte", "color": "#8a9a7b" });
-        new["kitchen"]["counter"]["material"] = json!("granite");
+        let mut new = kitchen()["kitchen"].clone();
+        new["upper"] = json!("shelves");
+        new["lower_finish"] = json!({ "material": "matte", "color": "#8a9a7b" });
+        new["counter"]["material"] = json!("granite");
         let api = MockHttpClient::new();
-        api.push_message(BetaMessage::mock(json!({ "changes": ["Base cabinets are sage green.", "Open shelves instead of glass."], "not_possible": [], "changed": ["base_colour", "wall_units"], "removed": [], "design": new }).to_string()));
+        api.push_message(BetaMessage::mock(json!({ "changes": ["Base cabinets are sage green.", "Open shelves instead of glass."], "not_possible": [], "ideas": [], "patch": patch(json!({ "kitchen": [new], "kitchen_parts": ["base_colour", "wall_units"], "removed": ["wall CLOCK"] })) }).to_string()));
         let a = claude::revise(&api.client(), vec![], vec![picture()], "Kitchen", &serde_json::to_string(&old).unwrap(), "make it warmer", "green cabinets and open shelfs").await.unwrap_or_else(|e| panic!("{}", e.message));
         let sent = api.last_request().json();
         assert_eq!(sent["output_config"]["effort"], "medium");
         assert!(sent.to_string().contains("green cabinets and open shelfs") && sent.to_string().contains("make it warmer"));
-        let d = merge(&old, a.value.design.into_design(), &a.value.changed, &["wall CLOCK".to_string()]);
+        let d = a.value.patch.apply(&old);
         assert!(d.custom.is_empty(), "a removed piece is gone");
-        let kept = merge(&d, reading_design(), &[Part::Custom], &[]);
-        assert_eq!(merge(&kept, reading_design(), &[Part::Custom], &[]).custom.len(), 1, "the same name is the same piece");
         let (k, was) = (d.kitchen.unwrap(), old.kitchen.unwrap());
         assert_eq!((k.lower_finish.color.as_str(), k.upper.as_str()), ("#8a9a7b", "shelves"));
         assert_eq!(k.counter, was.counter, "the worktop was not mentioned");
         assert_eq!(d.wall, old.wall, "nor the walls");
+    }
+
+    /// "Make the sofa blue" once lost the second sofa.
+    #[test]
+    fn other_pieces_stay() {
+        let sofa = |item: &str, color: &str| json!({ "item": item, "count": 1, "style": "modern", "material": "linen", "color": color, "second": null });
+        let old = apply(&reading_design(), json!({ "furniture": [sofa("sofa-2", "#73803f")] }));
+        assert_eq!(old.furniture.len(), 2);
+        let d = apply(&old, json!({ "furniture": [sofa("sofa-3", "#22345a")] }));
+        assert_eq!(d.furniture.iter().map(|f| (f.item.as_str(), f.color.as_str())).collect::<Vec<_>>(), [("sofa-3", "#22345a"), ("sofa-2", "#73803f")]);
+        let clock = reading()["custom"][0].clone();
+        assert_eq!(apply(&old, json!({ "custom": [clock] })).custom.len(), 1, "the same name is the same piece");
+        let d = apply(&old, json!({ "removed": ["sofa-3", "storage tv left"] }));
+        assert_eq!((d.furniture.len(), d.moves.len(), d.storage.len(), d.custom.len()), (1, 0, 0, 1));
+        assert_eq!(apply(&old, json!({})), old, "an empty answer changes nothing, not even the summary");
     }
 
     #[test]

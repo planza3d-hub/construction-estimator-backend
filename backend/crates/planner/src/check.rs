@@ -118,6 +118,7 @@ fn cut_off(p: &FloorPlan, ground: bool) -> Vec<String> {
                 let to = p.rooms[b].kind;
                 let fine = way(k)
                     || (k == RoomKind::Kitchen && matches!(to, RoomKind::Utility | RoomKind::Store))
+                    || (k == RoomKind::Bedroom && p.rooms[b].name.starts_with("Walk-in wardrobe"))
                     || (k == RoomKind::Bedroom && matches!(to, RoomKind::Toilet | RoomKind::Balcony | RoomKind::Terrace));
                 if fine {
                     todo.push_back(b);
@@ -180,6 +181,7 @@ pub fn check(b: &Brief, set: &Setbacks, plans: &[FloorPlan]) -> Report {
             RoomKind::Toilet => (1.2, 2.8),
             RoomKind::Passage => (1.0, 1.0),
             RoomKind::Balcony => (0.9, 1.5),
+            RoomKind::Other => (1.4, 3.0),
             _ => (0.9, 1.0),
         };
         if short < w - 0.005 || a < m - 0.01 {
@@ -242,7 +244,7 @@ pub fn check(b: &Brief, set: &Setbacks, plans: &[FloorPlan]) -> Report {
             && cores.iter().all(|c| {
                 // at least a dog-leg fits into the part all floors share
                 let s = (c.x1.min(cores[0].x1) - c.x0.max(cores[0].x0), c.y1.min(cores[0].y1) - c.y0.max(cores[0].y0));
-                s.0.min(s.1) >= 1.78 && s.0.max(s.1) >= 4.0
+                (s.0.min(s.1) >= 1.78 && s.0.max(s.1) >= 4.0) || (s.0.min(s.1) >= 0.98 && s.0.max(s.1) >= 6.0)
             });
         add(over, "The stairs are in the same place on every floor", "The stairs do not stand above each other".into());
     }
@@ -253,6 +255,18 @@ pub fn check(b: &Brief, set: &Setbacks, plans: &[FloorPlan]) -> Report {
         let e = 0.011;
         let fits = lo.x - t >= set.left - e && lo.y - t >= set.front - e && hi.x + t <= b.plot_width - set.right + e && hi.y + t <= b.plot_depth - set.back + e;
         add(fits, "The house keeps the open space on all four sides", "The house stands in the open space".into());
+    }
+
+    // how much may be built
+    let plot = b.plot_width * b.plot_depth;
+    let (far, cover) = b.limits();
+    if let Some(far) = far {
+        let got = counted(b, plans) / plot;
+        add(got <= far + 0.004, &format!("Within the area limit: FAR {got:.2} of {far:.2} allowed, covered parking{} not counted", if b.stairs_free() { " and stairs" } else { "" }), format!("FAR {got:.2}, only {far:.2} is allowed"));
+    }
+    if let (Some(most), Some((lo, hi))) = (cover, plans[0].bounds()) {
+        let got = (hi.x - lo.x + 0.23) * (hi.y - lo.y + 0.23) / plot * 100.0;
+        add(got <= most + 0.3, &format!("The house covers {got:.0}% of the plot, {most:.0}% is allowed"), format!("The house covers {got:.0}% of the plot, only {most:.0}% is allowed"));
     }
 
     // cars
@@ -280,6 +294,14 @@ pub fn check(b: &Brief, set: &Setbacks, plans: &[FloorPlan]) -> Report {
         add(false, "", format!("Outer wall {} is too thin", w.id));
     }
     Report { checks, notes }
+}
+
+/// Floor area that counts for the FAR, m²: all floors with their walls, without
+/// open terraces and covered parking, and without the stairs where the place says so.
+pub fn counted(b: &Brief, plans: &[FloorPlan]) -> f64 {
+    let stairs = b.stairs_free();
+    let free: f64 = plans.iter().flat_map(|p| &p.rooms).filter(|r| matches!(r.kind, RoomKind::Terrace | RoomKind::Parking) || (stairs && r.kind == RoomKind::Staircase)).map(Room::area).sum();
+    plans.iter().map(|p| geometry::analyze(p).outline_area).sum::<f64>() - free
 }
 
 /// Free depth beside each side of the house; the road is open.

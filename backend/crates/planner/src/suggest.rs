@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::brief::{Brief, Parking, Wish, WishRoom};
 use crate::build::{self, House};
-use crate::check::{Check, VastuPoint, check, vastu_points};
+use crate::check::{Check, VastuPoint, check, counted, vastu_points};
 use crate::engine::{Floor, Form, MAX_ROOMS, R, Rng, STEP, Tree, Verdict};
 use crate::program::{K, Program, Spec, Way, comfortable_most, dining_ways, fill, grow, least_area, most_area, program, usual_area};
 use crate::rules::{Setbacks, Usual, usual};
@@ -22,6 +22,8 @@ const LIMIT: Duration = Duration::from_millis(9_000);
 const SHOW: usize = 6;
 /// Ground floors that get upper floors.
 const KEEP: usize = 150;
+
+const NEW_LAYOUTS: &str = "The change did not fit into this layout, so here are new ones with it.";
 
 /// A finished option, as data to come back to for changes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,6 +41,55 @@ pub struct Saved {
     wishes: Vec<Wish>,
     #[serde(default)]
     areas: Vec<(WishRoom, f32)>,
+    /// Set when the plot was too small for the wishes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    basis: Option<Box<Basis>>,
+}
+
+/// What was asked and what the plan was really made for. A later change starts
+/// from the plan on the screen, not from the wishes that did not fit.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Basis {
+    asked: Brief,
+    used: Brief,
+    left_out: String,
+}
+
+impl Saved {
+    /// `b` with everything the client did not change now as in the plan shown.
+    fn carry(&self, b: &Brief) -> Brief {
+        let Some(k) = &self.basis else { return b.clone() };
+        let json = |b: &Brief| serde_json::to_value(b).unwrap_or_default();
+        let (mut now, asked, used) = (json(b), json(&k.asked), json(&k.used));
+        if let Some(o) = now.as_object_mut() {
+            for (key, v) in o.iter_mut() {
+                if key != "wishes" && *v == asked[key] {
+                    *v = used[key].clone();
+                }
+            }
+        }
+        serde_json::from_value(now).unwrap_or_else(|_| b.clone())
+    }
+
+    /// Rooms that should have become bigger or smaller than in this plan and
+    /// did not, in words.
+    fn not_done(&self, b: &Brief, c: &Choice) -> Vec<String> {
+        let mut out = Vec::new();
+        for (room, was) in &self.areas {
+            let step = step(b, self, *room);
+            let Some((_, now)) = c.saved.areas.iter().find(|a| a.0 == *room) else { continue };
+            if step == 0 || (step > 0 && *now > was * 1.02) || (step < 0 && *now < was * 0.98) {
+                continue;
+            }
+            let name = serde_json::to_value(room).ok().and_then(|v| v.as_str().map(|s| s.replace('_', " "))).unwrap_or_default();
+            let (many, how) = (name.ends_with('s') && *room != WishRoom::Stairs, if step > 0 { "bigger" } else { "smaller" });
+            out.push(format!(
+                "The {name} could not get {how} on this plot: {}{} sq ft here, {} sq ft in the plan before.",
+                if many { "about " } else { "" }, sqft(*now as f64), sqft(*was as f64)
+            ));
+        }
+        out
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,6 +104,8 @@ pub struct Choice {
     pub built_up: f64,
     /// Share of the plot under the house, %.
     pub cover: u32,
+    /// Counted floor area ÷ plot area.
+    pub far: f64,
     pub checks: Vec<Check>,
     pub notes: Vec<String>,
     pub vastu: Vec<VastuPoint>,
@@ -82,6 +135,11 @@ pub struct Suggestion {
     /// What these plans had to leave out, in words.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub left_out: Option<String>,
+    /// Changes of a room's size that the plot does not allow.
+    pub not_done: Vec<String>,
+    /// The smaller wishes, when these had to be used.
+    #[serde(skip)]
+    used: Option<Brief>,
 }
 
 /// Words for the client, and the change that would help.
@@ -119,29 +177,33 @@ fn jobs(b: &Brief, set: &Setbacks, compact: bool) -> (Vec<Job>, Option<Want>) {
         // the ground floor carries as many bedrooms as the floors above need
         (least..=b.bedrooms).filter(|g| *g <= least + 2 || b.bedrooms - g <= 2 * (b.floors - 1)).take(4).collect()
     };
-    let car = matches!(b.parking, Parking::Car | Parking::TwoCars);
-    let yard_deep = if b.parking == Parking::TwoCars && b.plot_width < 6.6 { 99.0 } else { 5.3 };
+    // bikes stand in front of the house only where it is too narrow to take them in
+    let car = matches!(b.parking, Parking::Car | Parking::TwoCars) || (b.parking == Parking::Bikes && bw < NARROW);
+    let yard_deep = yard_deep(b);
+    let plot = b.plot_width * b.plot_depth;
+    let (_, cover) = b.limits();
+    let stairs_ways: &[bool] = if bw < NARROW && !b.lift && !b.home_per_floor && (b.floors > 1 || b.roof_stairs) { &[false, true] } else { &[false] };
     for open_dining in dining_ways(b) {
         for passage in [false, true] {
             for ground in &grounds {
-                for yard in [false, true] {
+                for (yard, straight) in [false, true].into_iter().flat_map(|y| stairs_ways.iter().map(move |s| (y, *s))) {
                     if yard && !car {
                         continue;
                     }
-                    let way = Way { yard, open_dining, passage, ground: *ground, compact };
+                    let way = Way { yard, open_dining, passage, ground: *ground, compact, straight };
                     let prog = program(b, way);
                     if prog.floors.iter().any(|f| f.len() >= MAX_ROOMS - 1) {
                         continue;
                     }
                     let front = if yard { set.front.max(yard_deep) } else { set.front };
                     let depth = b.plot_depth - front - set.back;
-                    if depth < 4.0 || bw < 3.4 {
+                    if depth < 4.0 || bw < 2.5 {
                         continue;
                     }
                     let least = prog.floors.iter().map(|f| least_area(f)).fold(0.0, f32::max) as f64;
                     let usual = prog.floors.iter().map(|f| usual_area(f)).fold(0.0, f32::max) as f64;
                     let most = prog.floors.iter().map(|f| most_area(f)).fold(0.0, f32::max) as f64;
-                    let room = bw * depth;
+                    let room = (bw * depth).min(cover.map_or(f64::MAX, |c| c / 100.0 * plot));
                     if least > room * 1.03 {
                         if short.as_ref().is_none_or(|s| least - room < s.least - s.room) {
                             short = Some(Want { least, room });
@@ -159,8 +221,25 @@ fn jobs(b: &Brief, set: &Setbacks, compact: bool) -> (Vec<Job>, Option<Want>) {
                         // rooms that need more than was asked may take it: better than no plan
                         Some(a) if a < usual * 0.98 => vec![a.clamp(least, room), ((a + usual) / 2.0).clamp(least, room), usual.clamp(least, room)],
                         Some(a) => vec![a.min(cosy).clamp(least, room), a.clamp(least, room)],
+                        // a narrow house needs its whole length to pass the stairs
+                        None if bw < NARROW => vec![usual.clamp(least, room), (usual * 1.18).min(most).clamp(least, room), room.min(most).max(least)],
                         None => vec![usual.clamp(least, room), (usual * 1.18).min(most).clamp(least, room), (usual * 0.88).max(least * 1.06).min(room)],
                     };
+                    // no more than the area rule allows: the largest house within it is tried
+                    if let Some(most) = b.allowed() {
+                        let fits = |a: f64| counts(b, &prog, a) <= most * 1.01;
+                        if areas.iter().any(|a| !fits(*a)) {
+                            let (mut lo, mut hi) = (0.0, room);
+                            for _ in 0..20 {
+                                let mid = (lo + hi) / 2.0;
+                                if counts(b, &prog, mid) <= most * 0.99 { lo = mid } else { hi = mid }
+                            }
+                            areas.retain(|a| fits(*a));
+                            if lo >= least * 0.98 {
+                                areas.push(lo);
+                            }
+                        }
+                    }
                     areas.sort_by(f64::total_cmp);
                     areas.dedup_by(|a, b| (*a - *b).abs() < 1.5);
                     for a in areas {
@@ -179,7 +258,7 @@ fn jobs(b: &Brief, set: &Setbacks, compact: bool) -> (Vec<Job>, Option<Want>) {
                         let mut seen: Vec<(i32, i32)> = Vec::new();
                         for (w, d) in shapes {
                             let (w, d) = (snap(w.min(bw)), snap(d.min(depth)));
-                            if w < 3.3 || d < 4.0 || w * d < least * 0.97 {
+                            if w < 2.5 || d < 4.0 || w * d < least * 0.97 {
                                 continue;
                             }
                             let key = ((w / 0.4) as i32, (d / 0.4) as i32);
@@ -198,6 +277,29 @@ fn jobs(b: &Brief, set: &Setbacks, compact: bool) -> (Vec<Job>, Option<Want>) {
     out.sort_by(|a, b| a.bias.total_cmp(&b.bias));
     out.truncate(130);
     (out, short)
+}
+
+/// Inner width of plots that need a straight stair, m.
+const NARROW: f64 = 5.6;
+
+/// Open ground in front that takes the cars or bikes.
+fn yard_deep(b: &Brief) -> f64 {
+    match b.parking {
+        Parking::TwoCars if b.plot_width < 6.6 => 99.0,
+        Parking::Bikes => 2.15,
+        _ => 5.3,
+    }
+}
+
+/// About how much of a house with floors of `a` m² counts for the FAR.
+fn counts(b: &Brief, p: &Program, a: f64) -> f64 {
+    let stairs = b.stairs_free();
+    p.floors.iter().enumerate().map(|(i, f)| {
+        let parking: f32 = f.iter().filter(|s| s.k == K::Parking || (stairs && s.k == K::Core)).map(|s| s.target).sum();
+        // what an upper floor does not need becomes an open terrace
+        let used = if i > 0 { usual_area(f) as f64 * 1.18 } else { f64::MAX };
+        a.min(used) - parking as f64
+    }).sum()
 }
 
 struct Want {
@@ -237,7 +339,7 @@ fn job(b: &Brief, set: &Setbacks, way: Way, mut prog: Program, w: f64, d: f64, f
         // the wanted area counts more than anything else about the size
         bias += 9.0 * ((area * b.floors as f32 / a as f32 - 1.0).abs() - 0.015).max(0.0);
     }
-    Job { way, prog, house, w: g(w), h: g(d), light: open.map(|v| v >= 0.6), walk: open.map(|v| v >= 0.75), bias }
+    Job { way, prog, house, w: g(w), h: g(d), light: open.map(|v| v >= 0.595), walk: open.map(|v| v >= 0.75), bias }
 }
 
 struct Found {
@@ -253,11 +355,14 @@ fn floor<'a>(b: &Brief, j: &'a Job, nth: usize, below: Option<(&'a [Spec], &'a [
         h: j.h,
         facing: b.facing,
         vastu: b.vastu && (nth == 0 || !b.home_per_floor),
+        pull: 1.0,
         ground: nth == 0,
         home_per_floor: b.home_per_floor,
         light: j.light,
         walk: j.walk,
         lift: b.lift,
+        straight: j.way.straight,
+        up: nth + 1 < j.prog.floors.len() || b.roof_stairs,
         below,
     }
 }
@@ -349,6 +454,13 @@ fn finish(b: &Brief, set: &Setbacks, j: &Job, f: &Found) -> Option<Choice> {
     // an open terrace is not built-up area
     let terrace: f64 = plans.iter().flat_map(|p| &p.rooms).filter(|r| r.kind == RoomKind::Terrace).map(|r| r.area()).sum();
     let built_up = plans.iter().map(|p| analyze(p).outline_area).sum::<f64>() - terrace;
+    let mut notes = report.notes;
+    if !j.prog.added.is_empty() {
+        notes.push(format!("A home of this size has room for more, so we added: {}. Take off some area if you do not want them.", j.prog.added.join(", ")));
+    }
+    if j.way.straight {
+        notes.push("The stairs go up in one straight flight, 1 m wide, to save width on this narrow plot.".into());
+    }
     let miss = b.built_up.map_or(0.0, |a| ((built_up / a - 1.0).abs() - 0.02).max(0.0)) as f32;
     let areas = areas(j, &plans);
     let unmet = unmet(j, f);
@@ -357,17 +469,18 @@ fn finish(b: &Brief, set: &Setbacks, j: &Job, f: &Found) -> Option<Choice> {
         id: String::new(),
         label: String::new(),
         labels: Vec::new(),
-        plans,
         house: j.house,
         built_up: (built_up * 10.0).round() / 10.0,
         cover: (j.house.width * j.house.depth / (b.plot_width * b.plot_depth) * 100.0).round() as u32,
+        far: (counted(b, &plans) / (b.plot_width * b.plot_depth) * 100.0).round() / 100.0,
         checks: report.checks,
-        notes: report.notes,
+        notes,
         vastu,
         vastu_score,
-        saved: Saved { way: j.way, w: j.w, h: j.h, x: j.house.x, y: j.house.y, entry: f.entry, floors: forms, wishes: b.wishes.clone(), areas },
+        saved: Saved { way: j.way, w: j.w, h: j.h, x: j.house.x, y: j.house.y, entry: f.entry, floors: forms, wishes: b.wishes.clone(), areas, basis: None },
         cost: f.cost / n as f32 + 6.0 * j.bias.max(0.0) + 60.0 * unmet.len() as f32 + 260.0 * miss,
         unmet,
+        plans,
     })
 }
 
@@ -407,12 +520,19 @@ fn areas(j: &Job, plans: &[FloorPlan]) -> Vec<(WishRoom, f32)> {
 }
 
 /// New size wishes measured against the plan they were said about.
+/// By how much the size of this room is to change from the plan `s`; 0 = as it is.
+fn step(b: &Brief, s: &Saved, room: WishRoom) -> i8 {
+    if matches!(room, WishRoom::Parking | WishRoom::Stairs) {
+        return 0;
+    }
+    b.wish(room).0 - s.wishes.iter().rev().find(|w| w.room == room).map_or(0, |w| w.size)
+}
+
 fn from_here(prog: &mut Program, b: &Brief, s: &Saved) -> bool {
     let mut any = false;
     for (room, was) in &s.areas {
-        let old = s.wishes.iter().rev().find(|w| w.room == *room).map_or(0, |w| w.size);
-        let step = b.wish(*room).0 - old;
-        if step == 0 || matches!(room, WishRoom::Parking | WishRoom::Stairs) || !was.is_finite() {
+        let step = step(b, s, *room);
+        if step == 0 || !was.is_finite() {
             continue;
         }
         any = true;
@@ -466,10 +586,56 @@ pub fn suggest(b: &Brief, seed: u64, from: Option<&Saved>) -> Result<Suggestion,
 
 /// `effort`: how many ground floors to try.
 pub fn suggest_with(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -> Result<Suggestion, String> {
+    let shown = from.map_or_else(|| b.clone(), |s| s.carry(b));
+    let mut out = make(&shown, seed, from, effort)?;
+    let mut left_out = out.left_out.clone();
+    if let Some(s) = from {
+        // plans that do what was asked, when there are any
+        if out.choices.iter().any(|c| s.not_done(b, c).is_empty()) {
+            out.choices.retain(|c| s.not_done(b, c).is_empty());
+        } else if let Some(c) = out.choices.first() {
+            out.not_done = s.not_done(b, c);
+            for a in out.advice.iter_mut().filter(|a| a.text == NEW_LAYOUTS) {
+                a.text = "The change did not fit into this layout, so here are the nearest new ones.".into();
+            }
+        }
+        if left_out.is_none() && shown != *b && let Some(k) = &s.basis {
+            out.advice.push(Advice { text: format!("As in the plan before: {}.", k.left_out), change: None });
+            left_out = Some(k.left_out.clone());
+        }
+    }
+    out.left_out = left_out.clone();
+    if let Some(left_out) = left_out {
+        let basis = Basis { asked: b.clone(), used: out.used.take().unwrap_or(shown), left_out };
+        for c in &mut out.choices {
+            c.saved.basis = Some(Box::new(basis.clone()));
+        }
+    }
+    Ok(out)
+}
+
+fn make(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -> Result<Suggestion, String> {
     if let Some(p) = b.problem() {
         return Err(p);
     }
-    let known = usual(&b.state_code, &b.city, b.plot_width, b.plot_depth, b.floors, b.facing);
+    // more than the rules allow is not planned: say so and stay within them
+    let mut lawful = b.clone();
+    let mut over = None;
+    if let (Some(a), Some(most)) = (b.built_up, b.allowed()) {
+        // covered parking comes on top, in some places the stairs too
+        let parking = if b.home_per_floor || b.floors > 1 { match b.parking { Parking::Car => 14.5, Parking::TwoCars => 27.0, Parking::Bikes => 5.0, Parking::None => 0.0 } } else { 0.0 };
+        let stairs = if b.floors > 1 && b.stairs_free() { if b.lift { 15.5 } else { 8.0 } } else { 0.0 };
+        let most = most + parking + stairs * b.floors as f64;
+        if a > most * 1.01 {
+            lawful.built_up = Some(most * 0.98);
+            over = Some(Advice {
+                text: format!("The rules here allow about {} sq ft on this plot (FAR {:.2}), so the plans are made for that instead of {} sq ft.", sqft(most), b.limits().0.unwrap_or_default(), sqft(a)),
+                change: None,
+            });
+        }
+    }
+    let b = &lawful;
+    let known = usual(&b.state_code, &b.city, b.plot_width, b.plot_depth, b.floors, b.facing, b.road_width);
     let set = b.setbacks.unwrap_or(known.setbacks);
     let buildable = (b.plot_width - set.left - set.right).max(0.0) * (b.plot_depth - set.front - set.back).max(0.0);
     let mut out = Suggestion {
@@ -478,9 +644,11 @@ pub fn suggest_with(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -
         usual: known,
         sides: [0, 1, 2, 3].map(|s| dir_of(b.facing, s)),
         buildable,
-        advice: Vec::new(),
+        advice: over.into_iter().collect(),
         tried: 0,
         left_out: None,
+        not_done: Vec::new(),
+        used: None,
     };
     // Tests run side by side, and a search uses every core until its time is up:
     // one after the other, or they starve each other and fail by chance.
@@ -491,10 +659,32 @@ pub fn suggest_with(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -
     let until = Instant::now() + LIMIT;
     if let Some(s) = from {
         revise(b, &set, s, seed, until, &mut out);
+        if out.choices.iter().any(|c| s.not_done(b, c).is_empty()) {
+            return Ok(out);
+        }
+        // the size asked for, in any other layout
+        let until = Instant::now() + LIMIT;
+        for compact in [false, true] {
+            let mut list = jobs(b, &set, compact).0;
+            let sized = list.iter_mut().fold(false, |any, j| from_here(&mut j.prog, b, s) || any);
+            if !sized {
+                break;
+            }
+            let mut found = search(b, &set, &list, seed, effort / 2, until, &mut out.tried);
+            found.retain(|c| s.not_done(b, c).is_empty());
+            if !found.is_empty() {
+                found.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+                out.choices = different(found);
+                label(b, &mut out.choices);
+                out.advice.push(Advice { text: NEW_LAYOUTS.into(), change: None });
+                out.advice.extend(remarks(b, &set, &out.choices));
+                return Ok(out);
+            }
+        }
         if !out.choices.is_empty() {
             return Ok(out);
         }
-        out.advice.push(Advice { text: "The change did not fit into this layout, so here are new ones with it.".into(), change: None });
+        out.advice.push(Advice { text: NEW_LAYOUTS.into(), change: None });
     }
     let mut tight = false;
     // a change that did not fit has used up its time: new layouts get their own
@@ -503,11 +693,33 @@ pub fn suggest_with(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -
     // a slow computer gets through fewer layouts: look on while there is no plan
     // of the wanted size yet
     let off = |c: &Choice| b.built_up.is_some_and(|a| (c.built_up / a - 1.0).abs() > 0.03);
-    if !tight && Instant::now() > until && found.iter().all(off) {
-        found.extend(both(b, &set, seed ^ 0x5bd1_e995, effort, Instant::now() + LIMIT * 2 / 3, &mut out.tried, &mut tight));
+    let mut end = until;
+    for more in 1..=3u64 {
+        if tight || Instant::now() < end || !found.iter().all(off) {
+            break;
+        }
+        end = Instant::now() + LIMIT * 2 / 3;
+        found.extend(both(b, &set, seed ^ (0x5bd1_e995 * more), effort, end, &mut out.tried, &mut tight));
         found.sort_by(|a, b| a.cost.total_cmp(&b.cost));
     }
     let mut used = b.clone();
+    if found.is_empty() {
+        // a very large home first gets a little smaller, with every room kept
+        if let Some(a) = b.built_up {
+            for part in [0.88, 0.76, 0.64] {
+                let less = Brief { built_up: Some(a * part), ..b.clone() };
+                let ground = a * part / b.floors as f64;
+                if ground < program(&less, Way { yard: false, open_dining: true, passage: true, ground: b.bedrooms.min(1), compact: false, straight: false }).floors.iter().map(|f| usual_area(f) as f64).fold(0.0, f64::max) {
+                    break;
+                }
+                let until = Instant::now() + LIMIT * 2 / 3;
+                found = both(&less, &set, seed, effort, until, &mut out.tried, &mut tight);
+                if !found.is_empty() {
+                    break;
+                }
+            }
+        }
+    }
     if found.is_empty() {
         // leave out what is easiest to miss, and say so
         let until = until.max(Instant::now() + LIMIT / 3);
@@ -525,9 +737,38 @@ pub fn suggest_with(b: &Brief, seed: u64, from: Option<&Saved>, effort: usize) -
         }
     }
     if found.is_empty() {
+        // the nearest home that does fit, instead of none: worth a longer wait
+        let until = Instant::now() + LIMIT * 2;
+        for (less, words) in nearest(b) {
+            if Instant::now() > until {
+                break;
+            }
+            found = both(&less, &set, seed, effort.min(400), until, &mut out.tried, &mut tight);
+            if !found.is_empty() {
+                out.advice.push(Advice { text: format!("Your wishes need more room than this plot has. These plans are the nearest that work: {words}."), change: None });
+                if less.bedrooms < b.bedrooms && b.floors < 4 && !b.home_per_floor {
+                    let more = Brief { bedrooms: b.bedrooms, bathrooms: b.bathrooms, floors: b.floors + 1, built_up: None, ..less.clone() };
+                    let until = Instant::now() + LIMIT / 3;
+                    if !both(&more, &set, seed, 200, until, &mut out.tried, &mut false).is_empty() {
+                        out.advice.push(Advice {
+                            text: format!("Build {} floors to keep all {} bedrooms", more.floors, b.bedrooms),
+                            change: Some(serde_json::json!({ "floors": more.floors, "parking": more.parking, "ground_bedroom": false })),
+                        });
+                    }
+                }
+                out.left_out = Some(words);
+                used = less;
+                break;
+            }
+        }
+    }
+    if found.is_empty() {
         let (_, short) = jobs(b, &set, false);
         out.advice = no_fit(b, &set, short, seed, &mut out.tried);
         return Ok(out);
+    }
+    if out.left_out.is_some() {
+        out.used = Some(used.clone());
     }
     let b = &used;
     found.sort_by(|a, b| a.cost.total_cmp(&b.cost));
@@ -596,18 +837,72 @@ fn easier(b: &Brief) -> Vec<(Brief, &'static str)> {
     v
 }
 
+/// Smaller homes for a plot that cannot carry the wishes even without the
+/// extras: first fewer bathrooms, then fewer bedrooms.
+fn nearest(b: &Brief) -> Vec<(Brief, String)> {
+    let mut least = easier(b).pop().map_or_else(|| b.clone(), |e| e.0);
+    least.built_up = None;
+    if b.floors == 1 && !b.lift {
+        // on one floor the way to the roof can be a ladder or a stair outside
+        least.roof_stairs = false;
+    }
+    let mut out = Vec::new();
+    if least.roof_stairs != b.roof_stairs {
+        out.push((least.clone(), "all bedrooms, but no stairs to the roof inside the house and no extra rooms".to_string()));
+    }
+    let s = |n: u32| if n == 1 { "" } else { "s" };
+    for beds in (1..=b.bedrooms).rev() {
+        for baths in [b.bathrooms.min(beds + u32::from(b.floors > 1)), 1] {
+            if baths > b.bathrooms || out.iter().any(|(x, _): &(Brief, String)| x.bedrooms == beds && x.bathrooms == baths) || (beds == b.bedrooms && baths == b.bathrooms) {
+                continue;
+            }
+            // the usual count of bathrooms first; one only for the smallest homes
+            if baths == 1 && beds > 2 {
+                continue;
+            }
+            // every floor needs something to be there for
+            let floors = if b.home_per_floor { b.floors } else { b.floors.min(beds + 1) };
+            let lower = if floors < b.floors { format!("{floors} floor{}, ", s(floors)) } else { String::new() };
+            out.push((Brief { bedrooms: beds, bathrooms: baths, floors, ..least.clone() }, format!("{lower}{beds} bedroom{}, {baths} bathroom{} and no extra rooms", s(beds), s(baths))));
+        }
+    }
+    out
+}
+
 fn search(b: &Brief, set: &Setbacks, list: &[Job], seed: u64, effort: usize, until: Instant, tried: &mut usize) -> Vec<Choice> {
     let Some(most) = list.iter().map(|j| j.prog.floors[0].len()).max() else { return Vec::new() };
     // the ground floors first; only the better ones get their upper floors
     let effort = (effort as f32 * (11.0 / most.max(8) as f32).powf(1.6)) as usize;
-    let rounds = effort.div_ceil(list.len()).clamp(2, 160);
+    // a narrow house has few rooms and few ways to place them: they are quick to try
+    let least = if list[0].house.width < NARROW { 14 } else { 2 };
+    let rounds = effort.div_ceil(list.len()).clamp(least, 160);
     let rng = |i: usize| Rng::new(seed.wrapping_mul(1_000_003).wrapping_add(i as u64 + 1));
     let (mut grounds, n) = each(list.len() * rounds, (Instant::now() + LIMIT / 2).min(until), |i| {
         let j = &list[i % list.len()];
         let specs = &j.prog.floors[0];
-        let (tree, v) = floor(b, j, 0, None).solve(&mut rng(i), turns(specs.len()));
+        let mut f = floor(b, j, 0, None);
+        let narrow = j.house.width < NARROW;
+        if narrow && (i / list.len()) % 2 == 1 {
+            f.pull = 0.3;
+        }
+        // rows first in a narrow house, now and then anything
+        let (tree, mut v) = if narrow && (i / list.len()) % 4 != 3 { f.rows(&mut rng(i), turns(specs.len())) } else { f.solve(&mut rng(i), turns(specs.len())) };
+        if f.pull < 1.0 {
+            // compared with the others by the full weight
+            f.pull = 1.0;
+            v = f.judge(&tree.place(j.w, j.h)[..specs.len()]);
+        }
         (v.broken == 0).then_some((i, tree, v, v.cost + 6.0 * j.bias))
     });
+    if std::env::var_os("PLANNER_TRACE").is_some() && grounds.is_empty() {
+        for (nth, f) in list[0].prog.floors.iter().enumerate() {
+            eprintln!("floor {nth}: {}", f.iter().map(|s| format!("{} {:.0}", s.name, s.target)).collect::<Vec<_>>().join(", "));
+        }
+        let j = &list[0];
+        let (tree, v) = floor(b, j, 0, None).solve(&mut rng(1), 4 * turns(j.prog.floors[0].len()));
+        let at = tree.place(j.w, j.h);
+        eprintln!("house {:.1}x{:.1}, best broken {} cost {}: {}", j.house.width, j.house.depth, v.broken, v.cost, j.prog.floors[0].iter().zip(&at).map(|(s, r)| format!("{} {:.1}x{:.1}@{:.1},{:.1}", s.name, r.w() as f32 * 0.05, r.h() as f32 * 0.05, r.x0 as f32 * 0.05, r.y0 as f32 * 0.05)).collect::<Vec<_>>().join("; "));
+    }
     *tried += n;
     grounds.sort_by(|a, b| a.3.total_cmp(&b.3));
     let (found, _) = each(grounds.len().min(KEEP), until, |g| {
@@ -623,7 +918,7 @@ fn search(b: &Brief, set: &Setbacks, list: &[Job], seed: u64, effort: usize, unt
 
 fn revise(b: &Brief, set: &Setbacks, s: &Saved, seed: u64, until: Instant, out: &mut Suggestion) {
     let ok = |v: f64| v.is_finite();
-    if s.floors.len() != b.floors as usize || !ok(s.x) || !ok(s.y) || !(60..2000).contains(&s.w) || !(60..2000).contains(&s.h) {
+    if s.floors.len() != b.floors as usize || !ok(s.x) || !ok(s.y) || !(45..2000).contains(&s.w) || !(60..2000).contains(&s.h) {
         return;
     }
     let mut way = s.way;
@@ -631,8 +926,7 @@ fn revise(b: &Brief, set: &Setbacks, s: &Saved, seed: u64, until: Instant, out: 
     if b.home_per_floor || b.floors == 1 {
         way.ground = b.bedrooms;
     }
-    let car = matches!(b.parking, Parking::Car | Parking::TwoCars);
-    way.yard &= car;
+    way.yard &= b.parking != Parking::None;
     if !dining_ways(b).contains(&way.open_dining) {
         way.open_dining = !way.open_dining;
     }
@@ -640,7 +934,7 @@ fn revise(b: &Brief, set: &Setbacks, s: &Saved, seed: u64, until: Instant, out: 
     if prog.floors.iter().any(|f| f.len() >= MAX_ROOMS - 1) {
         return;
     }
-    let front = if way.yard { set.front.max(5.3) } else { set.front };
+    let front = if way.yard { set.front.max(yard_deep(b)) } else { set.front };
     let (bw, bd) = (b.plot_width - set.left - set.right, b.plot_depth - front - set.back);
     let (w0, d0) = (s.w as f64 * STEP + build::OUTER_T, s.h as f64 * STEP + build::OUTER_T);
     let scale = b.built_up.map_or(1.0, |a| (a / b.floors as f64 / (w0 * d0)).sqrt());
@@ -648,7 +942,7 @@ fn revise(b: &Brief, set: &Setbacks, s: &Saved, seed: u64, until: Instant, out: 
         let mut list = Vec::new();
         for f in [1.0, 1.05, 1.1] {
             let (w, d) = (snap((w0 * scale * f).min(bw)), snap((d0 * scale * f).min(bd)));
-            if w >= 3.3 && d >= 4.0 {
+            if w >= 2.5 && d >= 4.0 {
                 list.push(job(b, set, way, prog.clone(), w, d, front));
             }
             if b.built_up.is_some() {
@@ -823,6 +1117,14 @@ fn no_fit(b: &Brief, set: &Setbacks, short: Option<Want>, seed: u64, tried: &mut
         }),
         None => out.push(Advice { text: "No layout passed every check with these wishes.".into(), change: None }),
     }
+    if let Some(most) = b.allowed() {
+        let way = Way { yard: false, open_dining: true, passage: false, ground: b.bedrooms.min(1), compact: true, straight: false };
+        let p = program(b, way);
+        let need: f64 = p.floors.iter().map(|f| least_area(f) as f64).sum::<f64>() - p.floors[0].iter().filter(|s| s.k == K::Parking).map(|s| s.min_a as f64).sum::<f64>();
+        if need > most {
+            out.push(Advice { text: format!("The rules here allow {} sq ft in all on this plot (FAR {:.2}); these rooms need about {}.", sqft(most), b.limits().0.unwrap_or_default(), sqft(need)), change: None });
+        }
+    }
     // only what was tried and works is offered
     let mut offer = |text: String, change: serde_json::Value, n: Brief, until: Instant| {
         let mut tight = false;
@@ -929,7 +1231,7 @@ mod tests {
                 }
             }
             assert!(c.checks.iter().all(|c| c.ok));
-            assert_eq!(c.plans.len(), b.floors as usize);
+            assert!(c.plans.len() == b.floors as usize || s.left_out.is_some());
         }
     }
 
@@ -943,7 +1245,8 @@ mod tests {
         }
         briefs.push(Brief { floors: 3, home_per_floor: true, lift: true, bedrooms: 2, bathrooms: 2, ..plot(30.0, 50.0) });
         for b in briefs {
-            let s = suggest_with(&b, 3, None, 120).unwrap();
+            // three homes with a lift fill this plot: tried as hard as for a client
+            let s = suggest_with(&b, 3, None, if b.home_per_floor { 600 } else { 120 }).unwrap();
             assert!(!s.choices.is_empty() && s.left_out.is_none(), "{b:?}");
             sound(&b, &s);
         }
@@ -967,6 +1270,42 @@ mod tests {
         }
     }
 
+    #[test]
+    fn narrow_plots_get_a_plan() {
+        for (w, d, floors, beds) in [(15.0, 40.0, 2, 2), (15.0, 60.0, 2, 3), (17.0, 45.0, 2, 3)] {
+            let b = Brief { floors, bedrooms: beds, bathrooms: beds, parking: Parking::Bikes, facing: Dir::S, ..plot(w, d) };
+            let s = suggest_with(&b, 1, None, 600).unwrap();
+            assert!(!s.choices.is_empty(), "{w}x{d}: {:?}", s.advice);
+            sound(&b, &s);
+        }
+    }
+
+    #[test]
+    fn very_large_homes_get_more_rooms_not_halls() {
+        let b = Brief { bedrooms: 6, bathrooms: 6, parking: Parking::TwoCars, built_up: Some(8000.0 * FT * FT), facing: Dir::N, ..plot(80.0, 100.0) };
+        let s = suggest_with(&b, 1, None, 600).unwrap();
+        sound(&b, &s);
+        let c = &s.choices[0];
+        assert!((c.built_up / FT / FT / 8000.0 - 1.0).abs() < 0.04, "{}", c.built_up / FT / FT);
+        assert!(c.notes.iter().any(|n| n.contains("we added")), "said what was added: {:?}", c.notes);
+    }
+
+    /// Never more floor area than the rules of the place allow, and it is said.
+    #[test]
+    fn the_area_rule_is_kept() {
+        let b = Brief { floors: 3, bedrooms: 4, bathrooms: 4, built_up: Some(3000.0 * FT * FT), ..plot(30.0, 40.0) };
+        let s = suggest_with(&b, 1, None, 300).unwrap();
+        assert!(!s.choices.is_empty() && s.choices.iter().all(|c| c.far <= 1.755), "{:?}", s.choices.iter().map(|c| c.far).collect::<Vec<_>>());
+        assert!(s.advice.iter().any(|a| a.text.contains("FAR 1.75")), "{:?}", s.advice);
+        // the client's own figure counts instead
+        let own = Brief { far: Some(1.0), ..b.clone() };
+        assert!(suggest_with(&own, 1, None, 300).unwrap().choices.iter().all(|c| c.far <= 1.005));
+        // and a cover limit
+        let small = Brief { cover: Some(50.0), floors: 3, built_up: None, ..b };
+        let s = suggest_with(&small, 1, None, 300).unwrap();
+        assert!(!s.choices.is_empty() && s.choices.iter().all(|c| c.cover <= 50), "{:?}", s.advice);
+    }
+
     /// A change keeps the layout and gives what was asked.
     #[test]
     fn a_change_stays_close() {
@@ -985,14 +1324,32 @@ mod tests {
     }
 
     #[test]
+    fn a_change_starts_from_the_plan_shown() {
+        // the wishes do not fit, so the plan has fewer rooms; the next change keeps to that
+        let b = Brief { bedrooms: 2, bathrooms: 2, parking: Parking::Bikes, ..plot(12.0, 60.0) };
+        let first = suggest_with(&b, 1, None, 600).unwrap();
+        assert!(first.left_out.is_some());
+        let old = &first.choices[0];
+        let count = |c: &Choice, k: RoomKind| c.plans.iter().flat_map(|p| &p.rooms).filter(|r| r.kind == k).count();
+        let new = Brief { wishes: vec![Wish { room: WishRoom::Kitchen, size: 1, side: None }], ..b };
+        let s = suggest_with(&new, 1, Some(&old.saved), 600).unwrap();
+        let kitchen = |c: &Choice| area_of(c, |k| k == RoomKind::Kitchen);
+        assert!(!s.choices.is_empty() && s.left_out.is_some());
+        for c in &s.choices {
+            assert_eq!(count(c, RoomKind::Bedroom), count(old, RoomKind::Bedroom));
+            assert!(kitchen(c) > kitchen(old) || !s.not_done.is_empty(), "{} {}", kitchen(c), kitchen(old));
+        }
+    }
+
+    #[test]
     fn says_what_would_help() {
+        // too much for the plot: the nearest home that works, and what was left out
         let b = Brief { floors: 1, bedrooms: 4, bathrooms: 4, ..plot(20.0, 40.0) };
         let s = suggest_with(&b, 1, None, 60).unwrap();
-        assert!(s.choices.is_empty() && !s.advice.is_empty());
-        // too small for any one change: a set of changes that works
-        let b2 = Brief { floors: 1, ..plot(20.0, 30.0) };
-        let s = suggest_with(&b2, 1, None, 60).unwrap();
-        assert!(s.choices.is_empty() && s.advice.iter().any(|a| a.change.is_some()), "{:?}", s.advice);
+        assert!(!s.choices.is_empty() && s.left_out.is_some() && !s.advice.is_empty());
+        // nothing works here: words, never silence
+        let s = suggest_with(&Brief { floors: 1, ..plot(12.0, 20.0) }, 1, None, 60).unwrap();
+        assert!(s.choices.is_empty() && !s.advice.is_empty(), "{:?}", s.advice);
         assert!(suggest(&Brief { floors: 9, ..b }, 1, None).is_err());
     }
 }

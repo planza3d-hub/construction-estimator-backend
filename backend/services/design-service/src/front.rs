@@ -13,7 +13,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use service_kit::{ApiError, ApiResult, AuthUser, Do};
 
-use crate::claude::{Answer, Picture, ask_as, text};
+use crate::claude::{Answer, Picture, ask_as, measured, text};
 use crate::words::{colour, word_list};
 use crate::{App, Form, client};
 
@@ -27,11 +27,6 @@ word_list!(DoorStyle { Flush, Panel, Slats, Glass });
 word_list!(Railing { Solid, Glass, Bars, Lines, Jaali });
 word_list!(Parapet { Solid, Glass, Bars, Lines, Jaali, None });
 word_list!(Gate { Bars, Slats, Solid, Jaali });
-word_list!(
-    /// The parts of a front that can be changed on their own.
-    Part { Wall, Ground, Plinth, Trim, Windows, Door, Railing, Parapet, Gate, Compound, Openings, Elements }
-);
-
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Finish {
     pub material: Material,
@@ -133,26 +128,50 @@ pub struct Reading {
     pub ideas: Vec<String>,
 }
 
+/// Only what changes. A list that stays empty means: as it is now. Lists for one thing, such as wall or door, hold at most one entry.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Patch {
+    /// The front after the change in one or two plain sentences for the customer.
+    pub summary: String,
+    pub wall: Vec<Finish>,
+    pub ground: Vec<Finish>,
+    /// The ground floor gets the finish of the other walls again.
+    pub ground_like_wall: bool,
+    pub plinth: Vec<Finish>,
+    pub trim: Vec<String>,
+    pub windows: Vec<Windows>,
+    pub door: Vec<Leaf<DoorStyle>>,
+    pub railing: Vec<Rail<Railing>>,
+    pub parapet: Vec<Rail<Parapet>>,
+    pub gate: Vec<Leaf<Gate>>,
+    pub compound: Vec<Finish>,
+    /// Only new and changed ones, each whole, under their old name when they change. All others stay by themselves.
+    pub elements: Vec<Element>,
+    /// Names of elements that shall go.
+    pub removed: Vec<String>,
+    /// Only windows that get another size now.
+    pub openings: Vec<Opening>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Revision {
     /// What you change, each as one short plain sentence to the customer. Empty when nothing can be changed. At most 6.
     pub changes: Vec<String>,
     /// Wishes that cannot be shown, each with the nearest thing that is possible, in one short plain sentence. At most 4.
     pub not_possible: Vec<String>,
-    /// Every part you changed and no other. Parts not named here stay as they are, whatever `design` says.
-    pub changed: Vec<Part>,
-    /// Names of elements that shall go.
-    pub removed: Vec<String>,
-    /// The whole design after the change; `elements` holds only new and changed ones, under their old name when they change.
-    pub design: Reading,
+    pub patch: Patch,
+    /// Three small changes that would suit next, each as the customer would ask for it, in at most 7 words.
+    pub ideas: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Check {
     /// What still differs or looks wrong, most visible first, each in one short plain sentence. Empty when it is right. At most 6.
     pub differences: Vec<String>,
-    /// The whole description again, corrected.
-    pub corrected: Reading,
+    /// What corrects it.
+    pub patch: Patch,
+    /// What of the picture or of the customer's wishes is still missing after your correction because these words cannot describe it, each in a few plain words. Empty when nothing is missing. At most 4.
+    pub not_covered: Vec<String>,
 }
 
 const SYSTEM: &str = "\
@@ -221,96 +240,137 @@ under the ceiling.
 All texts for the customer are in simple English, without the words x, z, element or cladding.
 ";
 
+impl Finish {
+    fn made(&self) -> g::DesignFinish {
+        g::DesignFinish { material: self.material.word(), color: colour(&self.color) }
+    }
+}
+
+impl Windows {
+    fn made(&self) -> g::FrontWindows {
+        g::FrontWindows { frame: colour(&self.frame), bars: self.bars.word(), surround: self.surround.word(), surround_color: colour(&self.surround_color), shade: self.shade.word() }
+    }
+}
+
+fn leaf<S: Copy>(l: &Leaf<S>, word: impl Fn(S) -> String) -> g::FrontLeaf {
+    g::FrontLeaf { style: word(l.style), material: l.material.word(), color: colour(&l.color) }
+}
+
+fn rail<S: Copy>(r: &Rail<S>, word: impl Fn(S) -> String) -> g::FrontRailing {
+    g::FrontRailing { style: word(r.style), color: colour(&r.color) }
+}
+
+impl Element {
+    fn made(self) -> g::FrontElement {
+        g::FrontElement {
+            name: self.name.chars().take(60).collect(),
+            kind: self.kind.word(),
+            style: self.style.word(),
+            x0: self.x0,
+            x1: self.x1,
+            z0: self.z0,
+            z1: self.z1,
+            out: self.out,
+            size: self.size,
+            pitch: self.pitch,
+            count: self.count.clamp(1, 30).into(),
+            material: self.material.word(),
+            color: colour(&self.color),
+            second: Some(self.second.trim()).filter(|s| s.starts_with('#')).map(colour),
+            glow: self.glow,
+            text: self.text.chars().take(28).collect(),
+        }
+    }
+}
+
+impl Opening {
+    fn made(self) -> g::FrontOpening {
+        g::FrontOpening { id: self.id, width: self.width, height: self.height, sill: self.sill, position: None }
+    }
+}
+
 impl Reading {
     pub fn into_design(self, side: g::FrontSide) -> g::FrontDesign {
-        let f = |f: Finish| g::DesignFinish { material: f.material.word(), color: colour(&f.color) };
         g::FrontDesign {
             summary: self.summary,
             references: Vec::new(),
             side,
             made_for: Default::default(),
-            wall: f(self.wall),
-            ground: self.ground.map(f),
-            plinth: f(self.plinth),
+            wall: self.wall.made(),
+            ground: self.ground.map(|f| f.made()),
+            plinth: self.plinth.made(),
             trim: colour(&self.trim),
-            windows: g::FrontWindows { frame: colour(&self.windows.frame), bars: self.windows.bars.word(), surround: self.windows.surround.word(), surround_color: colour(&self.windows.surround_color), shade: self.windows.shade.word() },
-            door: g::FrontLeaf { style: self.door.style.word(), material: self.door.material.word(), color: colour(&self.door.color) },
-            railing: g::FrontRailing { style: self.railing.style.word(), color: colour(&self.railing.color) },
-            parapet: g::FrontRailing { style: self.parapet.style.word(), color: colour(&self.parapet.color) },
-            gate: g::FrontLeaf { style: self.gate.style.word(), material: self.gate.material.word(), color: colour(&self.gate.color) },
-            compound: f(self.compound),
-            elements: self
-                .elements
-                .into_iter()
-                .take(40)
-                .map(|e| g::FrontElement {
-                    name: e.name.chars().take(60).collect(),
-                    kind: e.kind.word(),
-                    style: e.style.word(),
-                    x0: e.x0,
-                    x1: e.x1,
-                    z0: e.z0,
-                    z1: e.z1,
-                    out: e.out,
-                    size: e.size,
-                    pitch: e.pitch,
-                    count: e.count.clamp(1, 30).into(),
-                    material: e.material.word(),
-                    color: colour(&e.color),
-                    second: Some(e.second.trim()).filter(|s| s.starts_with('#')).map(colour),
-                    glow: e.glow,
-                    text: e.text.chars().take(28).collect(),
-                })
-                .collect(),
-            openings: self.openings.into_iter().take(20).map(|o| g::FrontOpening { id: o.id, width: o.width, height: o.height, sill: o.sill, position: None }).collect(),
+            windows: self.windows.made(),
+            door: leaf(&self.door, DoorStyle::word),
+            railing: rail(&self.railing, Railing::word),
+            parapet: rail(&self.parapet, Parapet::word),
+            gate: leaf(&self.gate, Gate::word),
+            compound: self.compound.made(),
+            elements: self.elements.into_iter().take(40).map(Element::made).collect(),
+            openings: self.openings.into_iter().take(20).map(Opening::made).collect(),
             before: Vec::new(),
             measured: Vec::new(),
         }
     }
 }
 
-/// Takes over only the parts that were changed, so nothing else can drift.
-pub fn merge(old: &g::FrontDesign, new: g::FrontDesign, changed: &[Part], removed: &[String]) -> g::FrontDesign {
-    let mut d = old.clone();
-    d.elements.retain(|e| !removed.iter().any(|r| r.eq_ignore_ascii_case(&e.name)));
-    for p in changed {
-        match p {
-            Part::Wall => d.wall = new.wall.clone(),
-            Part::Ground => d.ground = new.ground.clone(),
-            Part::Plinth => d.plinth = new.plinth.clone(),
-            Part::Trim => d.trim = new.trim.clone(),
-            Part::Windows => d.windows = new.windows.clone(),
-            Part::Door => d.door = new.door.clone(),
-            Part::Railing => d.railing = new.railing.clone(),
-            Part::Parapet => d.parapet = new.parapet.clone(),
-            Part::Gate => d.gate = new.gate.clone(),
-            Part::Compound => d.compound = new.compound.clone(),
-            Part::Openings => {
-                for o in &new.openings {
-                    match d.openings.iter_mut().find(|x| x.id == o.id) {
-                        Some(x) => *x = o.clone(),
-                        None => d.openings.push(o.clone()),
-                    }
-                }
-            }
-            // elements are known by their name; the others stay as they are
-            Part::Elements => {
-                for e in &new.elements {
-                    match d.elements.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&e.name)) {
-                        Some(x) => *x = e.clone(),
-                        None => d.elements.push(e.clone()),
-                    }
-                }
+impl Patch {
+    /// Everything that is not named stays, so nothing else can drift.
+    pub fn apply(self, old: &g::FrontDesign) -> g::FrontDesign {
+        let mut d = old.clone();
+        d.elements.retain(|e| !self.removed.iter().any(|r| r.trim().eq_ignore_ascii_case(&e.name)));
+        if let Some(f) = self.wall.first() {
+            d.wall = f.made();
+        }
+        if self.ground_like_wall {
+            d.ground = None;
+        } else if let Some(f) = self.ground.first() {
+            d.ground = Some(f.made());
+        }
+        if let Some(f) = self.plinth.first() {
+            d.plinth = f.made();
+        }
+        if let Some(c) = self.trim.first() {
+            d.trim = colour(c);
+        }
+        if let Some(w) = self.windows.first() {
+            d.windows = w.made();
+        }
+        if let Some(l) = self.door.first() {
+            d.door = leaf(l, DoorStyle::word);
+        }
+        if let Some(r) = self.railing.first() {
+            d.railing = rail(r, Railing::word);
+        }
+        if let Some(r) = self.parapet.first() {
+            d.parapet = rail(r, Parapet::word);
+        }
+        if let Some(l) = self.gate.first() {
+            d.gate = leaf(l, Gate::word);
+        }
+        if let Some(f) = self.compound.first() {
+            d.compound = f.made();
+        }
+        for e in self.elements.into_iter().take(40).map(Element::made) {
+            match d.elements.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&e.name)) {
+                Some(x) => *x = e,
+                None => d.elements.push(e),
             }
         }
+        for o in self.openings.into_iter().take(20).map(Opening::made) {
+            match d.openings.iter_mut().find(|x| x.id == o.id) {
+                Some(x) => *x = o,
+                None => d.openings.push(o),
+            }
+        }
+        if d != *old {
+            d.summary = self.summary;
+        }
+        d
     }
-    if d != *old {
-        d.summary = new.summary;
-    }
-    d
 }
 
-async fn ask_read(client: &Client, references: Vec<Picture>, views: Vec<Picture>, house: &str, wish: &str) -> Result<Answer<Reading>, ApiError> {
+async fn ask_read(client: &Client, references: Vec<Picture>, views: Vec<Picture>, tones: &str, house: &str, wish: &str) -> Result<Answer<Reading>, ApiError> {
     let mut content = Vec::new();
     let pictures = !references.is_empty();
     if pictures {
@@ -321,6 +381,7 @@ async fn ask_read(client: &Client, references: Vec<Picture>, views: Vec<Picture>
         content.push(text("The customer's own house, straight from the street, as it is now:"));
         content.extend(views.into_iter().map(Picture::block));
     }
+    content.extend(measured(tones));
     let wishes = if wish.is_empty() { String::new() } else { format!("\n\nThe customer's words; they count more than the picture:\n<wishes>\n{wish}\n</wishes>") };
     content.push(text(format!(
         "The customer's house, measured:\n{house}{wishes}\n\n{}",
@@ -330,7 +391,7 @@ async fn ask_read(client: &Client, references: Vec<Picture>, views: Vec<Picture>
             "There is no reference picture; is_exterior is true. Design this front from the customer's words, complete and beautiful, with everything they name."
         }
     )));
-    ask_as(client, SYSTEM, content, if pictures { BetaEffortLevel::High } else { BetaEffortLevel::Medium }).await
+    ask_as(client, SYSTEM, content, BetaEffortLevel::Medium).await
 }
 
 async fn ask_revise(client: &Client, f: Form, design: &str) -> Result<Answer<Revision>, ApiError> {
@@ -348,14 +409,14 @@ async fn ask_revise(client: &Client, f: Form, design: &str) -> Result<Answer<Rev
         "The house, measured:\n{}\n\nIts front now: {design}{before}\n\nThe customer asks for this change:\n<request>\n{}\n</request>\n\n\
          Change exactly what was asked and keep everything else word for word, also when you would choose differently. Left and right are as seen from the street. \
          \"Lighter\", \"darker\", \"bigger\" are a clearly visible step. When something new needs the place of an element, remove or shorten that one and say so. \
-         Go through the request wish by wish: each one must show in the design, or be named in not_possible; describe in `changes` only what the new design really contains. \
+         Go through the request wish by wish: each one must show in the design, or be named in not_possible; describe in `changes` only what the new design really contains. In `patch` give only what changes; everything you leave out stays as it is, so never repeat it. \
          A picture attached here shows the thing the request talks about; only when they ask for the whole look of the picture, change every part to it.",
         f.room, f.wish
     )));
     ask_as(client, SYSTEM, content, BetaEffortLevel::Medium).await
 }
 
-async fn ask_compare(client: &Client, references: Vec<Picture>, views: Vec<Picture>, house: &str, design: &str) -> Result<Answer<Check>, ApiError> {
+async fn ask_compare(client: &Client, references: Vec<Picture>, views: Vec<Picture>, tones: &str, house: &str, design: &str) -> Result<Answer<Check>, ApiError> {
     let mut content = Vec::new();
     if !references.is_empty() {
         content.push(text("Reference pictures:"));
@@ -363,14 +424,17 @@ async fn ask_compare(client: &Client, references: Vec<Picture>, views: Vec<Pictu
     }
     content.push(text("The front the software built from your description:"));
     content.extend(views.into_iter().map(Picture::block));
+    content.extend(measured(tones));
     content.push(text(format!(
         "The house, measured:\n{house}\n\nYour description: {design}\n\nLook at what was built as a critical architect and correct the description where \
          - the main idea, a material, a colour or a special detail of the reference is missing or weaker than there; \
          - parts end at odd places, cross windows, float without support, hide each other or leave an ugly gap; \
          - proportions are clumsy or a large area looks empty. \
-         The house's shape and the scenery around it are fixed, so leave those out. Keep what is already right, word for word and with its name."
+         The house's shape and the scenery around it are fixed, so leave those out. \
+         What counts is how a colour appears in what was built: when a surface looks greyer, darker or stronger there than in the reference, move its described colour the other way by about that much. \
+         In `patch` give only what you correct; everything you leave out stays as it is. Small differences that nobody sees from across the street need no correction."
     )));
-    ask_as(client, SYSTEM, content, BetaEffortLevel::High).await
+    ask_as(client, SYSTEM, content, BetaEffortLevel::Medium).await
 }
 
 #[derive(Serialize)]
@@ -400,7 +464,7 @@ pub async fn read(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResult
     u.require(Do::Projects)?;
     let claude = client(&s)?;
     let f = Form::read(mp).await?;
-    let a = ask_read(claude, f.images, f.views, &f.room, &f.wish).await?;
+    let a = ask_read(claude, f.images, f.views, &f.tones, &f.room, &f.wish).await?;
     if !a.value.is_exterior {
         return Err(ApiError::validation("These pictures do not show the outside of a building. Upload photos of a house front."));
     }
@@ -419,12 +483,11 @@ pub async fn revise(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiResu
     }
     let (old, shown) = sent(&f.design)?;
     let a = ask_revise(claude, f, &shown).await?;
-    let mut r = a.value;
-    let ideas = std::mem::take(&mut r.design.ideas);
-    let design = merge(&old, r.design.into_design(old.side), &r.changed, &r.removed);
+    let r = a.value;
+    let design = r.patch.apply(&old);
     // it may only say it changed something when it did
     let changes = if design == old { Vec::new() } else { r.changes };
-    Ok(Json(Reply { design, not_covered: r.not_possible, differences: Vec::new(), changes, ideas, cost_usd: a.cost }))
+    Ok(Json(Reply { design, not_covered: r.not_possible, differences: Vec::new(), changes, ideas: r.ideas, cost_usd: a.cost }))
 }
 
 /// Looks at the built front, beside the reference when there is one, and corrects it.
@@ -437,14 +500,11 @@ pub async fn compare(State(s): State<App>, u: AuthUser, mp: Multipart) -> ApiRes
     }
     let (old, shown) = sent(&f.design)?;
     let shown = if f.wish.is_empty() { shown } else { format!("{shown}\n\nThe customer had asked for:\n<wishes>\n{}\n</wishes>\nEvery wish must stay fulfilled", f.wish) };
-    let a = ask_compare(claude, f.images, f.views, &f.room, &shown).await?;
-    let mut r = a.value.corrected;
-    let (not_covered, ideas) = (std::mem::take(&mut r.not_covered), std::mem::take(&mut r.ideas));
-    let mut design = if a.value.differences.is_empty() { old.clone() } else { r.into_design(old.side) };
-    if design.openings.is_empty() {
-        design.openings = old.openings;
-    }
-    Ok(Json(Reply { design, not_covered, differences: a.value.differences, changes: Vec::new(), ideas, cost_usd: a.cost }))
+    let a = ask_compare(claude, f.images, f.views, &f.tones, &f.room, &shown).await?;
+    let design = a.value.patch.apply(&old);
+    // nothing really corrected: it matches as well as it can
+    let differences = if design == old { Vec::new() } else { a.value.differences };
+    Ok(Json(Reply { design, not_covered: a.value.not_covered, differences, changes: Vec::new(), ideas: Vec::new(), cost_usd: a.cost }))
 }
 
 #[cfg(test)]
@@ -475,7 +535,7 @@ mod tests {
     async fn a_picture_is_laid_on_the_house() {
         let api = MockHttpClient::new();
         api.push_message(BetaMessage::mock(reading().to_string()));
-        let a = ask_read(&api.client(), vec![picture()], vec![picture()], "Front 9.1 m wide", "").await.unwrap_or_else(|e| panic!("{}", e.message));
+        let a = ask_read(&api.client(), vec![picture()], vec![picture()], "#aabbcc", "Front 9.1 m wide", "").await.unwrap_or_else(|e| panic!("{}", e.message));
         let sent = api.last_request().json();
         assert!(sent["system"].to_string().contains("front elevations") && sent.to_string().contains("Front 9.1 m wide"));
         assert_eq!(sent["messages"][0]["content"].as_array().unwrap().iter().filter(|b| b["type"] == "image").count(), 2);
@@ -487,14 +547,17 @@ mod tests {
     #[test]
     fn a_request_changes_only_what_it_names() {
         let old = serde_json::from_value::<Reading>(reading()).unwrap().into_design(g::FrontSide::Left);
-        let mut new = reading();
-        new["wall"]["color"] = json!("#ff0000");
-        new["elements"] = json!([{ "name": "stone TOWER", "kind": "cladding", "style": "plain", "x0": 0, "x1": 2, "z0": 0, "z1": 7, "out": 0.1, "size": 0, "pitch": 0, "count": 1, "material": "brick", "color": "#a65a40", "second": "", "glow": false, "text": "" }]);
-        let new = serde_json::from_value::<Reading>(new).unwrap().into_design(g::FrontSide::Left);
-        let d = merge(&old, new.clone(), &[Part::Elements], &["box frame".into()]);
+        let apply = |with: Value| {
+            let mut p = json!({ "summary": "Changed.", "wall": [], "ground": [], "ground_like_wall": false, "plinth": [], "trim": [], "windows": [], "door": [], "railing": [], "parapet": [], "gate": [], "compound": [], "elements": [], "removed": [], "openings": [] });
+            p.as_object_mut().unwrap().extend(with.as_object().unwrap().clone());
+            serde_json::from_value::<Patch>(p).unwrap().apply(&old)
+        };
+        let brick = json!({ "name": "stone TOWER", "kind": "cladding", "style": "plain", "x0": 0, "x1": 2, "z0": 0, "z1": 7, "out": 0.1, "size": 0, "pitch": 0, "count": 1, "material": "brick", "color": "#a65a40", "second": "", "glow": false, "text": "" });
+        let d = apply(json!({ "elements": [brick], "removed": ["box frame"] }));
         assert_eq!(d.elements.len(), 1, "the frame is gone, the tower replaced, not doubled");
-        assert_eq!((d.elements[0].material.as_str(), &d.wall, d.side), ("brick", &old.wall, old.side));
-        assert_eq!(merge(&old, new, &[], &[]), old);
+        assert_eq!((d.elements[0].material.as_str(), &d.wall, d.side, &d.openings), ("brick", &old.wall, old.side, &old.openings));
+        assert_eq!(apply(json!({ "wall": [{ "material": "paint", "color": "#aa0000" }] })).wall.color, "#aa0000");
+        assert_eq!(apply(json!({})), old);
     }
 
     #[test]

@@ -54,6 +54,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/projects/{id}/plans/order", put(order_plans))
         .route("/api/v1/projects/{id}/plans/{plan_id}", put(update_plan).delete(delete_plan))
         .route("/api/v1/projects/{id}/estimates", get(estimates))
+        .route("/api/v1/projects/{id}/finished", get(finished).put(keep_finished))
         .route("/api/v1/estimates/{id}", get(estimate))
         .route("/api/v1/files/{id}", get(files::get_file))
         .route("/internal/projects/{id}/estimates", post(save_estimate))
@@ -121,6 +122,21 @@ async fn read(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiRes
         p.latest_estimate = None;
     }
     Ok(Json(p))
+}
+
+/// What the finished house really took, to check the estimate against.
+async fn finished(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>) -> ApiResult<Json<projects::Finished>> {
+    u.require(Do::SeeCost)?;
+    ensure_project(&s, id).await?;
+    Ok(Json(projects::finished(&s.db, id).await.map_err(err("finished house"))?))
+}
+
+async fn keep_finished(State(s): State<App>, u: AuthUser, Path(id): Path<Uuid>, Json(b): Json<projects::Finished>) -> ApiResult<Json<projects::Finished>> {
+    u.require(Do::Projects)?;
+    ensure_project(&s, id).await?;
+    projects::keep_finished(&s.db, id, &b, u.id).await.map_err(err("finished house"))?;
+    projects::audit(&s.db, u.id, "finished_figures", "project", &id.to_string(), json!(b)).await;
+    Ok(Json(b))
 }
 
 /// PATCH with `{ name?, client_name?, status? }`; `client_name: null` clears it.

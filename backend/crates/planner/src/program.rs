@@ -25,6 +25,10 @@ pub enum K {
     Utility,
     Store,
     Family,
+    /// A room large homes have besides: theatre, gym, library.
+    Den,
+    /// Walk-in wardrobe of the bedroom `owner`.
+    Dressing,
     Passage,
     /// Stairs, with the lift beside them.
     Core,
@@ -67,7 +71,7 @@ impl K {
             K::Core => Thing::Stairs,
             K::Parking => Thing::Parking,
             K::Sitout | K::Balcony | K::Terrace => Thing::Open,
-            K::Passage => return None,
+            K::Passage | K::Den | K::Dressing => return None,
         })
     }
     pub fn kind(self) -> RoomKind {
@@ -82,6 +86,7 @@ impl K {
             K::Utility => RoomKind::Utility,
             K::Store => RoomKind::Store,
             K::Family => RoomKind::Hall,
+            K::Den | K::Dressing => RoomKind::Other,
             K::Passage => RoomKind::Passage,
             K::Core => RoomKind::Staircase,
             K::Parking => RoomKind::Parking,
@@ -133,6 +138,9 @@ pub struct Spec {
 pub const STAIR_W: f32 = 1.9;
 /// Nine steps of 25 cm, the half landing and the landing in front.
 pub const STAIR_L: f32 = 4.15;
+/// One straight flight for narrow plots: 17 steps of 25 cm between two landings.
+pub const FLIGHT_W: f32 = 1.0;
+pub const FLIGHT_L: f32 = 6.05;
 /// Lift and the space in front of it, beside the stairs.
 pub const LIFT_W: f32 = 1.75;
 
@@ -151,6 +159,8 @@ fn spec(b: &Brief, k: K, name: &str) -> Spec {
         K::Utility => (1.1, 1.8, 3.0, 6.0, 2.8),
         K::Store => (1.2, 2.2, 3.0, 6.0, 2.4),
         K::Family => (2.4, 7.5, 13.0, 26.0, 2.0),
+        K::Den => (2.7, 9.0, 16.0, 28.0, 1.8),
+        K::Dressing => (1.5, 3.2, 5.0, 9.0, 2.4),
         K::Passage => (1.05, 1.6, 3.5, 9.0, 9.0),
         K::Core => (STAIR_W, STAIR_W * STAIR_L, 8.1, 11.0, 9.0),
         K::Parking => match b.parking {
@@ -192,6 +202,8 @@ fn spec(b: &Brief, k: K, name: &str) -> Spec {
 pub struct Program {
     pub floors: Vec<Vec<Spec>>,
     pub yard: bool,
+    /// Rooms nobody asked for by name, put in because the home is that large.
+    pub added: Vec<String>,
 }
 
 /// How a program may differ from another for the same brief.
@@ -205,6 +217,9 @@ pub struct Way {
     /// Smaller rooms, for plots where the usual ones do not fit.
     #[serde(default)]
     pub compact: bool,
+    /// One straight flight of stairs instead of two beside each other.
+    #[serde(default)]
+    pub straight: bool,
 }
 
 /// Bathrooms per floor. Every floor somebody sleeps or sits on gets one first.
@@ -239,11 +254,12 @@ fn share_baths(beds: &[u32], ground_living: bool, total: u32) -> Vec<u32> {
 /// Still at or above the building code: other bedrooms from 7.5 m² and 2.1 m wide.
 fn tighten(s: &mut Spec) {
     let (w, a) = match s.k {
-        K::LivingDining => (2.7, 12.5),
-        K::Living => (2.7, 9.8),
+        // a sitting room with a small table: 9.5 m² is the least the code allows
+        K::LivingDining => (2.45, 9.8),
+        K::Living => (2.45, 9.8),
         K::Kitchen => (1.85, 5.05),
-        K::Master => (2.7, 9.6),
-        K::Bed => (2.5, 8.0),
+        K::Master => (2.45, 9.6),
+        K::Bed => (2.25, 8.0),
         K::Bath | K::Common => (1.22, 2.82),
         K::Pooja => (0.9, 1.05),
         K::Utility => (1.0, 1.4),
@@ -367,10 +383,73 @@ pub fn program(b: &Brief, w: Way) -> Program {
         }
         floors.push(f);
     }
+    if w.straight {
+        for s in floors.iter_mut().flatten().filter(|s| s.k == K::Core) {
+            (s.min_w, s.min_a, s.target, s.max_a) = (FLIGHT_W, FLIGHT_W * FLIGHT_L, FLIGHT_W * FLIGHT_L * 1.03, 8.5);
+        }
+    }
+    let added = enrich(&mut floors, b);
     if w.compact {
         floors.iter_mut().flatten().for_each(tighten);
     }
-    Program { floors, yard: w.yard }
+    Program { floors, yard: w.yard, added }
+}
+
+/// Most rooms of a floor that is filled up, so that the search stays good.
+const FULL: usize = 15;
+/// On one floor all bedrooms count too.
+const FULL_FLAT: usize = 19;
+
+/// The rooms asked for do not fill a very large home without becoming halls.
+/// Such homes have more rooms, not only larger ones.
+fn enrich(floors: &mut [Vec<Spec>], b: &Brief) -> Vec<String> {
+    let Some(area) = b.built_up.map(|a| (a / b.floors as f64) as f32) else { return Vec::new() };
+    let mut added = Vec::new();
+    let mut robes = 0;
+    let full = if floors.len() == 1 { FULL_FLAT } else { FULL };
+    let mut dens = ["Home theatre", "Gym", "Home office", "Library", "Games room", "Music room", "Visitors' lounge", "Hobby room"].into_iter();
+    // downstairs a room for work and guests, upstairs those of the family
+    for i in (0..floors.len()).rev() {
+        let one = !b.home_per_floor;
+        while comfortable_most(&floors[i]) * 0.94 < area && floors[i].len() < full {
+            let f = &mut floors[i];
+            let bare = (0..f.len()).find(|j| f[*j].k.sleeps() && !f.iter().any(|s| s.k == K::Dressing && s.owner == Some(*j)));
+            let lounge = one && i > 0 && !f.iter().any(|s| s.k == K::Family);
+            let mut s = if lounge {
+                spec(b, K::Family, if i == 1 { "Family lounge" } else { "Upper lounge" })
+            } else if let Some(j) = bare.filter(|j| f[*j].k == K::Master || f.iter().any(|s| s.k == K::Den)) {
+                robes += 1;
+                let mut s = spec(b, K::Dressing, &format!("Walk-in wardrobe{}", if robes == 1 { String::new() } else { format!(" {robes}") }));
+                s.owner = Some(j);
+                s
+            } else if one && f.iter().filter(|s| s.k == K::Den).count() < 4 && let Some(name) = dens.next() {
+                spec(b, K::Den, name)
+            } else {
+                break;
+            };
+            if lounge {
+                // the lounge is walked through: the passage stays only if there is one already
+                s.target = s.target.max(16.0);
+            }
+            added.push(s.name.clone());
+            f.push(s);
+        }
+    }
+    // many rooms need a real corridor
+    for f in floors.iter_mut() {
+        let doors = f.iter().filter(|s| s.k.sleeps() || matches!(s.k, K::Den | K::Study | K::Common | K::Pooja)).count() as f32;
+        if doors > 5.0 {
+            if !f.iter().any(|s| s.k == K::Passage) {
+                f.push(spec(b, K::Passage, "Passage"));
+            }
+            for s in f.iter_mut().filter(|s| s.k == K::Passage) {
+                s.target = s.target.max(2.0 * doors);
+                s.max_a = s.max_a.max(4.0 * doors);
+                s.aspect = 14.0;
+            }
+        }
+    }
+    added
 }
 
 /// Walls and shapes that do not fit exactly take this share of a floor.
@@ -390,12 +469,14 @@ pub fn most_area(f: &[Spec]) -> f32 {
 /// usually need, and where it stops being comfortable (m²).
 fn stretch(k: K) -> Option<(f32, f32)> {
     Some(match k {
-        K::Living | K::Family => (1.3, 56.0),
-        K::LivingDining => (1.3, 78.0),
-        K::Dining => (1.0, 32.0),
-        K::Kitchen => (0.8, 26.0),
-        K::Master => (1.1, 42.0),
-        K::Bed => (0.95, 31.0),
+        K::Living | K::Family => (1.3, 62.0),
+        K::LivingDining => (1.3, 84.0),
+        K::Dining => (1.0, 34.0),
+        K::Kitchen => (0.8, 28.0),
+        K::Master => (1.1, 44.0),
+        K::Bed => (0.95, 34.0),
+        K::Den => (1.1, 46.0),
+        K::Dressing => (0.7, 14.0),
         K::Bath => (0.55, 10.0),
         K::Common => (0.4, 7.0),
         K::Pooja => (0.6, 9.0),
@@ -473,7 +554,7 @@ mod tests {
                 for bathrooms in 1..=6u32 {
                     for ground in 0..=2 {
                         let b = Brief { floors, bedrooms, bathrooms, ..Brief::default() };
-                        let p = program(&b, Way { yard: false, open_dining: true, passage: false, ground, compact: false });
+                        let p = program(&b, Way { yard: false, open_dining: true, passage: false, ground, compact: false, straight: false });
                         assert_eq!(count(&p, K::sleeps), bedrooms as usize);
                         // more than one spare toilet per floor is refused by `advice`
                         if bathrooms <= bedrooms + 1 {
@@ -489,7 +570,7 @@ mod tests {
     #[test]
     fn a_home_on_every_floor_has_everything() {
         let b = Brief { floors: 3, home_per_floor: true, bedrooms: 2, bathrooms: 2, ..Brief::default() };
-        let p = program(&b, Way { yard: false, open_dining: false, passage: true, ground: 0, compact: false });
+        let p = program(&b, Way { yard: false, open_dining: false, passage: true, ground: 0, compact: false, straight: false });
         for f in &p.floors {
             assert_eq!(f.iter().filter(|s| s.k == K::Kitchen).count(), 1);
             assert_eq!(f.iter().filter(|s| s.k.sleeps()).count(), 2);

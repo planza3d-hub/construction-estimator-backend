@@ -6,7 +6,7 @@ use geometry::{Annotation, AnnotationKind, FloorPlan, Opening, OpeningKind, Plac
 
 use crate::brief::{Brief, Parking};
 use crate::engine::{Floor, INNER, LANDING, OUTER, R, STEP, landing, windows_in};
-use crate::program::{K, LIFT_W, STAIR_W, Spec};
+use crate::program::{FLIGHT_L, FLIGHT_W, K, LIFT_W, STAIR_W, Spec};
 use crate::vastu::{Dir, dir_of};
 
 pub const OUTER_T: f64 = 0.23;
@@ -305,6 +305,7 @@ impl Drawing<'_> {
         for c in find(&|k| k == K::Core) {
             let apart = self.floor.ground && self.floor.home_per_floor;
             let ok = |j: usize| if apart { matches!(s[j].k, K::Parking | K::Sitout) } else { s[j].k.hub() };
+            for entry in self.floor.ends(entry) {
             let j = (0..n).filter(|j| *j != c && ok(*j)).map(|j| (landing(self.r[c], entry, self.r[j]), j)).filter(|x| x.0 >= 0.9).max_by(|a, b| a.0.total_cmp(&b.0));
             let mut p = match j {
                 Some((_, j)) => self.between(c, j)?,
@@ -326,6 +327,7 @@ impl Drawing<'_> {
             let door = self.floor.home_per_floor;
             let want = if door { 1.0 } else { 1.5 };
             self.put(p, if door { Door } else { Opening }, want, 0.85, 2.1, 0.0, Put::Middle)?;
+            }
         }
 
         let hub = |j: usize| match s[j].k {
@@ -338,7 +340,7 @@ impl Drawing<'_> {
         };
         for i in 0..n {
             let (j, wide) = match s[i].k {
-                K::Master | K::Bed | K::Study => (self.neighbour(i, 0.95, hub), 0.9),
+                K::Master | K::Bed | K::Study | K::Den => (self.neighbour(i, 0.95, hub), 0.9),
                 K::Kitchen => (
                     self.neighbour(i, 0.95, |j| match s[j].k {
                         K::Dining | K::LivingDining => Some(0),
@@ -348,7 +350,7 @@ impl Drawing<'_> {
                 ),
                 K::Pooja => (self.neighbour(i, 0.8, |j| s[j].k.hub().then_some(0)), 0.75),
                 K::Common => (self.neighbour(i, 0.8, hub), 0.75),
-                K::Bath => (s[i].owner, 0.75),
+                K::Bath | K::Dressing => (s[i].owner, 0.75),
                 K::Utility => (self.neighbour(i, 0.8, |j| (s[j].k == K::Kitchen).then_some(0)), 0.8),
                 K::Store => (self.neighbour(i, 0.8, |j| if s[j].k == K::Kitchen { Some(1) } else { s[j].k.hub().then_some(0) }), 0.75),
                 K::Balcony | K::Terrace => (
@@ -389,7 +391,7 @@ impl Drawing<'_> {
             open.sort_by(|a, b| b.len().total_cmp(&a.len()));
             sides.extend(open);
             match k {
-                K::Bath | K::Common | K::Store => {
+                K::Bath | K::Common | K::Store | K::Dressing => {
                     for p in sides {
                         if self.put(p, OpeningKind::Ventilator, 0.6, 0.45, 0.6, 1.5, Put::Middle).is_some() {
                             break;
@@ -462,6 +464,20 @@ impl Drawing<'_> {
         let (across, along) = if entry % 2 == 0 { (x1 - x0, y1 - y0) } else { (y1 - y0, x1 - x0) };
         let turn = entry as f64 * 90.0;
         let lift = if self.floor.lift { LIFT_W as f64 } else { 0.0 };
+        if self.floor.straight {
+            if goes_up {
+                let (width, depth) = (across.clamp(FLIGHT_W as f64 - 0.01, 1.2), FLIGHT_L as f64 - 2.0 * LANDING as f64);
+                let (x, y) = match entry {
+                    0 => (x0 + across / 2.0, y0 + LANDING as f64 + depth / 2.0),
+                    1 => (x1 - LANDING as f64 - depth / 2.0, y0 + across / 2.0),
+                    2 => (x1 - across / 2.0, y1 - LANDING as f64 - depth / 2.0),
+                    _ => (x0 + LANDING as f64 + depth / 2.0, y1 - across / 2.0),
+                };
+                self.plan.staircases = 1;
+                self.object("stair-straight", x, y, turn, width, depth);
+            }
+            return;
+        }
         let width = (across - lift).clamp(STAIR_W as f64 - 0.01, 2.4);
         let depth = (along - LANDING as f64).min(3.6);
         // middle of a piece given across from its left and along from the entry

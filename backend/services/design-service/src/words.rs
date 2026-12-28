@@ -14,6 +14,7 @@ macro_rules! words {
         pub enum $name { $($(#[$d])* $v),+ }
         impl $name {
             #[cfg(test)]
+            #[allow(dead_code)]
             pub const ALL: &[Self] = &[$(Self::$v),+];
             #[allow(dead_code)]
             pub fn word(self) -> String {
@@ -54,10 +55,10 @@ words!(Shape { Box, Soft, Cylinder, Cone, Sphere, Ring, Frame, Slats, Grid });
 words!(PartMaterial { Linen, Weave, Boucle, Velvet, Leather, Walnut, Oak, Teak, Paint, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Metal, Rug, Brick, Stone, Gloss, Glass, Mirror, Light });
 pub(crate) use words as word_list;
 
-/// The parts of a design that can be changed on their own.
+/// The parts of a kitchen that can be changed on their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Part { Wall, Feature, Floor, Ceiling, Light, Curtain, Accent, Furniture, Storage, Custom, Moves, KitchenLayout, Island, TallUnit, ShutterStyle, Handles, Metal, WallUnits, BaseColour, WallUnitColour, LoftColour, TallUnitColour, Worktop, Splash, ShelfLight, Hood, Appliances }
+pub enum KitchenPart { Layout, Island, TallUnit, ShutterStyle, Handles, Metal, WallUnits, BaseColour, WallUnitColour, LoftColour, TallUnitColour, Worktop, Splash, ShelfLight, Hood, Appliances }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Item {
@@ -352,68 +353,213 @@ impl Made {
     }
 }
 
+fn finish(material: String, color: &str) -> g::DesignFinish {
+    g::DesignFinish { material, color: colour(color) }
+}
+
+impl Feature {
+    fn into_wall(self) -> g::FeatureWall {
+        g::FeatureWall { place: self.place.word(), style: self.style.word(), material: self.material.word(), color: colour(&self.color), centre: self.centre.map(|c| finish(c.material.word(), &c.color)), glow: self.glow }
+    }
+}
+
+impl Furniture {
+    fn into_item(self) -> g::DesignItem {
+        g::DesignItem { item: self.item.word(), count: self.count.clamp(1, 4), style: self.style.word(), material: self.material.word(), color: colour(&self.color), second: self.second.as_deref().map(colour) }
+    }
+}
+
+impl Storage {
+    fn into_group(self) -> g::StorageDesign {
+        g::StorageDesign { place: self.place.word(), side: self.side.word(), style: self.style.word(), size: self.size.word(), material: self.material.word(), color: colour(&self.color), second: self.second.as_deref().map(colour), glow: self.glow }
+    }
+}
+
+impl Move {
+    fn into_move(self) -> g::DesignMove {
+        g::DesignMove { item: self.item, which: self.which.max(1), x: self.x, y: self.y, turn: self.turn, width: self.width, depth: self.depth, height: self.height }
+    }
+}
+
+impl Kitchen {
+    fn into_kitchen(self) -> g::KitchenDesign {
+        let f = |s: &Shutters| finish(s.material.word(), &s.color);
+        g::KitchenDesign {
+            layout: self.layout.word(),
+            island: self.island,
+            tall: self.tall,
+            front: self.front.word(),
+            handle: self.handle.word(),
+            metal: colour(&self.metal),
+            upper: self.upper.word(),
+            to_ceiling: self.to_ceiling,
+            lower_finish: f(&self.lower_finish),
+            upper_finish: f(&self.upper_finish),
+            loft_finish: self.loft_finish.as_ref().filter(|_| self.to_ceiling).map(f),
+            tall_finish: f(&self.tall_finish),
+            counter: finish(self.counter.material.word(), &self.counter.color),
+            splash: finish(self.splash.material.word(), &self.splash.color),
+            glow: self.glow,
+            hood: self.hood.word(),
+            appliance: self.appliance.word(),
+        }
+    }
+}
+
 impl Reading {
     pub fn into_design(self) -> g::RoomDesign {
         g::RoomDesign {
             room_id: String::new(),
             summary: self.summary,
             references: Vec::new(),
-            wall: g::DesignFinish { material: self.wall_material.word(), color: colour(&self.wall_color) },
-            feature: g::FeatureWall {
-                place: self.feature.place.word(),
-                style: self.feature.style.word(),
-                material: self.feature.material.word(),
-                color: colour(&self.feature.color),
-                centre: self.feature.centre.map(|c| g::DesignFinish { material: c.material.word(), color: colour(&c.color) }),
-                glow: self.feature.glow,
-            },
-            floor: Some(g::DesignFinish { material: self.floor.material.word(), color: colour(&self.floor.color) }),
+            wall: finish(self.wall_material.word(), &self.wall_color),
+            feature: self.feature.into_wall(),
+            floor: Some(finish(self.floor.material.word(), &self.floor.color)),
             ceiling: g::DesignCeiling { style: self.ceiling_style.word(), color: colour(&self.ceiling_color), glow: self.ceiling_glow, spots: self.ceiling_spots },
             light: g::DesignLight { tone: self.light_tone.word(), fixture: self.light_fixture.word(), level: self.light_level.word() },
             curtain: g::DesignCurtain { style: self.curtain_style.word(), color: colour(&self.curtain_color) },
             accent: colour(&self.accent_color),
-            furniture: self
-                .furniture
-                .into_iter()
-                .take(20)
-                .map(|f| g::DesignItem { item: f.item.word(), count: f.count.clamp(1, 4), style: f.style.word(), material: f.material.word(), color: colour(&f.color), second: f.second.as_deref().map(colour) })
-                .collect(),
-            storage: self
-                .storage
-                .into_iter()
-                .take(6)
-                .map(|s| g::StorageDesign { place: s.place.word(), side: s.side.word(), style: s.style.word(), size: s.size.word(), material: s.material.word(), color: colour(&s.color), second: s.second.as_deref().map(colour), glow: s.glow })
-                .collect(),
+            furniture: self.furniture.into_iter().take(20).map(Furniture::into_item).collect(),
+            storage: self.storage.into_iter().take(6).map(Storage::into_group).collect(),
             custom: self.custom.into_iter().take(12).map(Made::into_piece).collect(),
-            moves: self
-                .moves
-                .into_iter()
-                .take(20)
-                .map(|m| g::DesignMove { item: m.item, which: m.which.max(1), x: m.x, y: m.y, turn: m.turn, width: m.width, depth: m.depth, height: m.height })
-                .collect(),
-            kitchen: self.kitchen.map(|k| {
-                let f = |m: String, c: &str| g::DesignFinish { material: m, color: colour(c) };
-                g::KitchenDesign {
-                    layout: k.layout.word(),
-                    island: k.island,
-                    tall: k.tall,
-                    front: k.front.word(),
-                    handle: k.handle.word(),
-                    metal: colour(&k.metal),
-                    upper: k.upper.word(),
-                    to_ceiling: k.to_ceiling,
-                    lower_finish: f(k.lower_finish.material.word(), &k.lower_finish.color),
-                    upper_finish: f(k.upper_finish.material.word(), &k.upper_finish.color),
-                    loft_finish: k.loft_finish.as_ref().filter(|_| k.to_ceiling).map(|l| f(l.material.word(), &l.color)),
-                    tall_finish: f(k.tall_finish.material.word(), &k.tall_finish.color),
-                    counter: f(k.counter.material.word(), &k.counter.color),
-                    splash: f(k.splash.material.word(), &k.splash.color),
-                    glow: k.glow,
-                    hood: k.hood.word(),
-                    appliance: k.appliance.word(),
-                }
-            }),
+            moves: self.moves.into_iter().take(20).map(Move::into_move).collect(),
+            kitchen: self.kitchen.map(Kitchen::into_kitchen),
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Ceiling {
+    pub style: CeilingStyle,
+    pub color: String,
+    /// Hidden light strips.
+    pub glow: bool,
+    /// Small recessed lights.
+    pub spots: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Light {
+    pub tone: Tone,
+    pub fixture: Fixture,
+    pub level: Level,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Curtain {
+    pub style: CurtainStyle,
+    pub color: String,
+}
+
+/// Only what changes. A list that stays empty means: as it is now. Lists for one thing, such as wall or floor, hold at most one entry.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Patch {
+    /// The look after the change in one plain sentence of at most 25 words.
+    pub summary: String,
+    pub wall: Vec<Slab>,
+    pub feature: Vec<Feature>,
+    pub floor: Vec<Floor>,
+    pub ceiling: Vec<Ceiling>,
+    pub light: Vec<Light>,
+    pub curtain: Vec<Curtain>,
+    /// Colour of the loose cushions.
+    pub accent_color: Vec<String>,
+    /// Only new and changed pieces, each whole. All others stay by themselves.
+    pub furniture: Vec<Furniture>,
+    /// Only new and changed groups; a group is known by its place and side.
+    pub storage: Vec<Storage>,
+    /// Only new and changed pieces, whole with all parts, under their old name when they change.
+    pub custom: Vec<Made>,
+    /// Only new and changed ones.
+    pub moves: Vec<Move>,
+    /// The whole kitchen when something in it changes; `kitchen_parts` names what.
+    pub kitchen: Vec<Kitchen>,
+    pub kitchen_parts: Vec<KitchenPart>,
+    /// What shall go: names of `custom` pieces, item ids of furniture such as sofa-2, or "storage tv left" for a storage group with its place and side.
+    pub removed: Vec<String>,
+}
+
+/// The new one takes the place of the old one it stands for, or comes last.
+fn put<T>(list: &mut Vec<T>, new: T, same: impl Fn(&T, &T) -> bool) {
+    match list.iter_mut().find(|x| same(x, &new)) {
+        Some(x) => *x = new,
+        None => list.push(new),
+    }
+}
+
+impl Patch {
+    /// Everything that is not named stays, so nothing else can drift or get lost.
+    pub fn apply(self, old: &g::RoomDesign) -> g::RoomDesign {
+        let mut d = old.clone();
+        let goes = |name: &str| self.removed.iter().any(|r| r.trim().eq_ignore_ascii_case(name));
+        d.custom.retain(|c| !goes(&c.name));
+        d.furniture.retain(|f| !goes(&f.item));
+        d.moves.retain(|m| !goes(&m.item));
+        d.storage.retain(|s| !goes(&format!("storage {} {}", s.place, s.side)));
+        if let Some(w) = self.wall.first() {
+            d.wall = finish(w.material.word(), &w.color);
+        }
+        if let Some(f) = self.feature.into_iter().next() {
+            d.feature = f.into_wall();
+        }
+        if let Some(f) = self.floor.first() {
+            d.floor = Some(finish(f.material.word(), &f.color));
+        }
+        if let Some(c) = self.ceiling.first() {
+            d.ceiling = g::DesignCeiling { style: c.style.word(), color: colour(&c.color), glow: c.glow, spots: c.spots };
+        }
+        if let Some(l) = self.light.first() {
+            d.light = g::DesignLight { tone: l.tone.word(), fixture: l.fixture.word(), level: l.level.word() };
+        }
+        if let Some(c) = self.curtain.first() {
+            d.curtain = g::DesignCurtain { style: c.style.word(), color: colour(&c.color) };
+        }
+        if let Some(c) = self.accent_color.first() {
+            d.accent = colour(c);
+        }
+        for f in self.furniture.into_iter().take(20) {
+            put(&mut d.furniture, f.into_item(), |a, b| a.item == b.item);
+        }
+        for s in self.storage.into_iter().take(6) {
+            put(&mut d.storage, s.into_group(), |a, b| a.place == b.place && a.side == b.side);
+        }
+        for c in self.custom.into_iter().take(12) {
+            put(&mut d.custom, c.into_piece(), |a, b| a.name.eq_ignore_ascii_case(&b.name));
+        }
+        for m in self.moves.into_iter().take(20) {
+            put(&mut d.moves, m.into_move(), |a, b| a.item == b.item && a.which == b.which);
+        }
+        if let Some(n) = self.kitchen.into_iter().next().map(Kitchen::into_kitchen) {
+            match d.kitchen.as_mut() {
+                None => d.kitchen = Some(n),
+                Some(k) => {
+                    for p in &self.kitchen_parts {
+                        match p {
+                            KitchenPart::Layout => k.layout = n.layout.clone(),
+                            KitchenPart::Island => k.island = n.island,
+                            KitchenPart::TallUnit => k.tall = n.tall,
+                            KitchenPart::ShutterStyle => k.front = n.front.clone(),
+                            KitchenPart::Handles => k.handle = n.handle.clone(),
+                            KitchenPart::Metal => k.metal = n.metal.clone(),
+                            KitchenPart::WallUnits => (k.upper, k.to_ceiling) = (n.upper.clone(), n.to_ceiling),
+                            KitchenPart::BaseColour => k.lower_finish = n.lower_finish.clone(),
+                            KitchenPart::WallUnitColour => k.upper_finish = n.upper_finish.clone(),
+                            KitchenPart::LoftColour => k.loft_finish = n.loft_finish.clone(),
+                            KitchenPart::TallUnitColour => k.tall_finish = n.tall_finish.clone(),
+                            KitchenPart::Worktop => k.counter = n.counter.clone(),
+                            KitchenPart::Splash => k.splash = n.splash.clone(),
+                            KitchenPart::ShelfLight => k.glow = n.glow,
+                            KitchenPart::Hood => k.hood = n.hood.clone(),
+                            KitchenPart::Appliances => k.appliance = n.appliance.clone(),
+                        }
+                    }
+                }
+            }
+        }
+        if d != *old {
+            d.summary = self.summary;
+        }
+        d
     }
 }
 
@@ -424,76 +570,18 @@ pub struct Revision {
     pub changes: Vec<String>,
     /// Wishes that the software cannot show or that contradict the room, each with the nearest thing that is possible, in one short plain sentence. At most 4.
     pub not_possible: Vec<String>,
-    /// Every part you changed and no other. Parts not named here stay as they are, whatever `design` says.
-    pub changed: Vec<Part>,
-    /// Names of `custom` pieces that shall go.
-    pub removed: Vec<String>,
-    /// The whole design after the change; `custom` holds only new and changed pieces.
-    pub design: Reading,
-}
-
-/// Takes over only the parts that were changed, so nothing else can drift.
-pub fn merge(old: &g::RoomDesign, new: g::RoomDesign, changed: &[Part], removed: &[String]) -> g::RoomDesign {
-    let mut d = old.clone();
-    d.custom.retain(|c| !removed.iter().any(|r| r.eq_ignore_ascii_case(&c.name)));
-    if changed.is_empty() {
-        return d;
-    }
-    d.summary = new.summary;
-    let nk = new.kitchen;
-    for p in changed {
-        match p {
-            Part::Wall => d.wall = new.wall.clone(),
-            Part::Feature => d.feature = new.feature.clone(),
-            Part::Floor => d.floor = new.floor.clone(),
-            Part::Ceiling => d.ceiling = new.ceiling.clone(),
-            Part::Light => d.light = new.light.clone(),
-            Part::Curtain => d.curtain = new.curtain.clone(),
-            Part::Accent => d.accent = new.accent.clone(),
-            // pieces are known by their name; the others stay as they are
-            Part::Custom => {
-                for c in &new.custom {
-                    match d.custom.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&c.name)) {
-                        Some(x) => *x = c.clone(),
-                        None => d.custom.push(c.clone()),
-                    }
-                }
-            }
-            Part::Moves => d.moves = new.moves.clone(),
-            Part::Storage => d.storage = new.storage.clone(),
-            Part::Furniture => d.furniture = new.furniture.clone(),
-            _ => {
-                let (Some(k), Some(n)) = (d.kitchen.as_mut(), nk.as_ref()) else { continue };
-                match p {
-                    Part::KitchenLayout => k.layout = n.layout.clone(),
-                    Part::Island => k.island = n.island,
-                    Part::TallUnit => k.tall = n.tall,
-                    Part::ShutterStyle => k.front = n.front.clone(),
-                    Part::Handles => k.handle = n.handle.clone(),
-                    Part::Metal => k.metal = n.metal.clone(),
-                    Part::WallUnits => (k.upper, k.to_ceiling) = (n.upper.clone(), n.to_ceiling),
-                    Part::BaseColour => k.lower_finish = n.lower_finish.clone(),
-                    Part::WallUnitColour => k.upper_finish = n.upper_finish.clone(),
-                    Part::LoftColour => k.loft_finish = n.loft_finish.clone(),
-                    Part::TallUnitColour => k.tall_finish = n.tall_finish.clone(),
-                    Part::Worktop => k.counter = n.counter.clone(),
-                    Part::Splash => k.splash = n.splash.clone(),
-                    Part::ShelfLight => k.glow = n.glow,
-                    Part::Hood => k.hood = n.hood.clone(),
-                    Part::Appliances => k.appliance = n.appliance.clone(),
-                    _ => {}
-                }
-            }
-        }
-    }
-    d
+    pub patch: Patch,
+    /// Three different small changes that would suit next, each as the customer would ask for it, in at most 7 words.
+    pub ideas: Vec<String>,
 }
 
 /// Second look: the reference next to the finished 3D room.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Check {
-    /// What still differs, most visible first, each in one short plain sentence. At most 6.
+    /// What still differs, most visible first, each in one short plain sentence. At most 6; empty when it matches.
     pub differences: Vec<String>,
-    /// The whole description again, corrected so that the 3D room comes closer to the reference.
-    pub corrected: Reading,
+    /// What corrects it, so that the 3D room comes closer to the reference.
+    pub patch: Patch,
+    /// What of the picture or of the customer's wishes is still missing after your correction because these words cannot describe it, each in a few plain words. Empty when nothing is missing. At most 4.
+    pub not_covered: Vec<String>,
 }

@@ -437,6 +437,44 @@ pub async fn estimate(db: &PgPool, id: Uuid) -> Result<(EstimateSummary, serde_j
     Ok((row_summary(&row)?, row.try_get("result")?, row.try_get("basis")?))
 }
 
+// ───────────────────────────── finished house ───────────────────────
+
+/// Real figures of the finished house: group (`cement`, `steel`, …) → amount.
+pub type Finished = std::collections::BTreeMap<String, f64>;
+
+pub const FINISHED: [&str; 11] = ["cement", "steel", "sand", "aggregate", "bricks", "blocks", "tiles", "paint", "materials", "labour", "total"];
+
+pub async fn finished(db: &PgPool, project_id: Uuid) -> Result<Finished> {
+    let v: Option<serde_json::Value> = sqlx::query_scalar("SELECT data FROM finished_figures WHERE project_id = $1").bind(project_id).fetch_optional(db).await?;
+    Ok(v.map(serde_json::from_value).transpose()?.unwrap_or_default())
+}
+
+/// Replaces what was kept; nothing given removes it.
+pub async fn keep_finished(db: &PgPool, project_id: Uuid, data: &Finished, by: Uuid) -> Result<()> {
+    for (k, v) in data {
+        if !FINISHED.contains(&k.as_str()) {
+            return Err(RepoError::Invalid(format!("'{k}' cannot be compared")));
+        }
+        if !v.is_finite() || *v <= 0.0 || *v > 1e12 {
+            return Err(RepoError::Invalid(format!("give a number above zero for {k}")));
+        }
+    }
+    if data.is_empty() {
+        sqlx::query("DELETE FROM finished_figures WHERE project_id = $1").bind(project_id).execute(db).await?;
+        return Ok(());
+    }
+    sqlx::query(
+        "INSERT INTO finished_figures (project_id, data, updated_by) VALUES ($1, $2, $3)
+         ON CONFLICT (project_id) DO UPDATE SET data = EXCLUDED.data, updated_by = EXCLUDED.updated_by, updated_at = now()",
+    )
+    .bind(project_id)
+    .bind(serde_json::to_value(data)?)
+    .bind(by)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Dashboard figures.
 #[derive(Debug, Serialize)]
 pub struct Stats {

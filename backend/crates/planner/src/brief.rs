@@ -17,6 +17,11 @@ pub struct Brief {
     pub city: String,
     /// Own figures instead of the usual ones for the city.
     pub setbacks: Option<Setbacks>,
+    /// Width of the road in front, m; in some cities it sets the area limit.
+    pub road_width: Option<f64>,
+    /// Own floor area ratio and largest ground cover (%) instead of the usual ones.
+    pub far: Option<f64>,
+    pub cover: Option<f64>,
     pub floors: u32,
     /// A separate home on every floor (to rent out) instead of one home.
     pub home_per_floor: bool,
@@ -57,6 +62,9 @@ impl Default for Brief {
             state_code: String::new(),
             city: String::new(),
             setbacks: None,
+            road_width: None,
+            far: None,
+            cover: None,
             floors: 2,
             home_per_floor: false,
             bedrooms: 3,
@@ -142,8 +150,8 @@ impl Brief {
     /// What is wrong with the figures themselves, in words for the client.
     pub fn problem(&self) -> Option<String> {
         let ok = |v: f64, lo: f64, hi: f64| v.is_finite() && (lo..=hi).contains(&v);
-        if !ok(self.plot_width, 4.5, 60.0) || !ok(self.plot_depth, 6.0, 90.0) {
-            return Some("Give a plot between 15 and 195 feet wide and between 20 and 295 feet deep.".into());
+        if !ok(self.plot_width, 3.6, 60.0) || !ok(self.plot_depth, 6.0, 90.0) {
+            return Some("Give a plot between 12 and 195 feet wide and between 20 and 295 feet deep.".into());
         }
         if !(1..=4).contains(&self.floors) {
             return Some("Choose 1 to 4 floors.".into());
@@ -162,7 +170,24 @@ impl Brief {
         {
             return Some("The open spaces must be between 0 and 30 m.".into());
         }
+        if self.road_width.is_some_and(|v| !ok(v, 1.0, 120.0)) || self.far.is_some_and(|v| !ok(v, 0.1, 15.0)) || self.cover.is_some_and(|v| !ok(v, 5.0, 100.0)) {
+            return Some("Check the road width, the FAR (0.1 to 15) and the ground coverage (5 to 100%).".into());
+        }
         None
+    }
+
+    /// The area limits that count: own figures, else the usual ones of the place.
+    pub fn limits(&self) -> (Option<f64>, Option<f64>) {
+        let l = crate::rules::limit(&self.state_code, &self.city, self.plot_width * self.plot_depth, self.road_width);
+        (self.far.or(l.as_ref().and_then(|l| l.far)), self.cover.or(l.and_then(|l| l.cover)))
+    }
+    /// Whether stairs and lifts stay out of the floor area ratio here.
+    pub fn stairs_free(&self) -> bool {
+        crate::rules::limit(&self.state_code, &self.city, self.plot_width * self.plot_depth, self.road_width).is_some_and(|l| l.stairs_free)
+    }
+    /// The most that may be built in all, without covered parking, m².
+    pub fn allowed(&self) -> Option<f64> {
+        self.limits().0.map(|f| f * self.plot_width * self.plot_depth)
     }
 
     pub fn wish(&self, r: WishRoom) -> (i8, Option<usize>) {

@@ -1,0 +1,36 @@
+{
+  "checked": "2026-12-28",
+  "places": [
+    { "name": "Bengaluru", "state": "KA", "cities": ["bengaluru", "bangalore"],
+      "source": "Zonal Regulations of the Revised Master Plan 2015, Table 10, as read by an architects' reference",
+      "link": "https://www.studiomatrx.org/india/bengaluru/fsi",
+      "stairs_free": true,
+      "plot": [
+        { "up_to": 360, "far": 1.75 }, { "up_to": 1000, "far": 2.25 }, { "up_to": 2000, "far": 2.5 },
+        { "up_to": 4000, "far": 3.0 }, { "up_to": null, "far": 3.25, "cover": 50 } ],
+      "road": [
+        { "up_to": 12, "far": 1.75 }, { "up_to": 18, "far": 2.25 }, { "up_to": 24, "far": 2.5 },
+        { "up_to": 30, "far": 3.0 }, { "up_to": null, "far": 3.25 } ] },
+    { "name": "Delhi", "state": "DL", "cities": [],
+      "source": "Master Plan for Delhi 2047, Table 7.2, as read by an architects' reference",
+      "link": "https://www.studiomatrx.org/india/delhi/fsi",
+      "stairs_free": true,
+      "carry": true,
+      "plot": [
+        { "up_to": 100, "far": 3.5, "cover": 90 }, { "up_to": 250, "far": 3.0, "cover": 75 },
+        { "up_to": 750, "far": 2.25, "cover": 75 }, { "up_to": null, "far": 2.0, "cover": 50 } ] },
+    { "name": "Tamil Nadu", "state": "TN", "cities": [],
+      "source": "Combined Development and Building Rules 2019, rule 35, as read by an architects' reference. Less in the aquifer area of Chennai",
+      "link": "https://www.studiomatrx.org/india/chennai/fsi",
+      "plot": [{ "up_to": null, "far": 2.0 }] },
+    { "name": "Mumbai", "state": "MH", "cities": ["mumbai"],
+      "source": "Development Control Regulations 2034, Table 12: 1.0 in the suburbs, 1.33 in the island city; more only against payment. As read by an architects' reference",
+      "link": "https://www.studiomatrx.org/india/mumbai/fsi",
+      "stairs_free": true,
+      "plot": [{ "up_to": null, "far": 1.0 }] },
+    { "name": "Telangana", "state": "TS", "states": ["TS", "TG"], "cities": [],
+      "source": "Telangana Building Rules 2012: no FAR for houses, the setbacks and the height decide. As read by an architects' reference",
+      "link": "https://www.studiomatrx.org/india/hyderabad/fsi",
+      "plot": [{ "up_to": null }] }
+  ]
+}

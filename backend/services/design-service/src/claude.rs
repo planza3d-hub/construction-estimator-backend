@@ -166,20 +166,31 @@ pub(crate) fn text(s: impl Into<String>) -> BetaContentBlockParam {
     BetaContentBlockParam::text(s.into())
 }
 
+/// The colours the web app measured in the pictures, as Claude is told about them.
+pub(crate) fn measured(tones: &str) -> Option<BetaContentBlockParam> {
+    (!tones.is_empty()).then(|| {
+        text(format!(
+            "Colours measured in the pictures, so that you need not guess them. Each picture is cut into tiles; every row lists its tiles from left to right, the rows run from top to bottom. \
+             They are the average as photographed, with light and shade: find the tiles that a surface fills in even light, and take away the tint of the lamps before you name its colour.\n{tones}"
+        ))
+    })
+}
+
 /// A design from pictures, from the customer's words, or both.
-pub async fn read(client: &Client, references: Vec<Picture>, room: &str, wish: &str) -> Result<Answer<Reading>, ApiError> {
+pub async fn read(client: &Client, references: Vec<Picture>, tones: &str, room: &str, wish: &str) -> Result<Answer<Reading>, ApiError> {
     let mut content = Vec::new();
     let pictures = !references.is_empty();
     if pictures {
         content.push(text("Reference pictures:"));
         content.extend(references.into_iter().map(Picture::block));
+        content.extend(measured(tones));
     }
     content.push(text(match (pictures, wish.is_empty()) {
         (true, true) => format!("Describe this design. It will be built in this room: {room}"),
         (true, false) => format!("Describe this design with the customer's wishes worked in. It will be built in this room: {room}\n\nThe customer's wishes:\n<wishes>\n{wish}\n</wishes>\n\nPut wishes that cannot be shown in not_covered."),
         _ => format!("There are no reference pictures. Design this room from the customer's words and describe the result; is_interior is true. The room: {room}\n\nThe customer's words:\n<wishes>\n{wish}\n</wishes>\n\nPut wishes that cannot be shown in not_covered."),
     }));
-    ask(client, content, if pictures { BetaEffortLevel::High } else { BetaEffortLevel::Medium }).await
+    ask(client, content, BetaEffortLevel::Medium).await
 }
 
 /// Changes a finished design as the customer asks, and nothing else.
@@ -199,20 +210,25 @@ pub async fn revise(client: &Client, references: Vec<Picture>, views: Vec<Pictur
          Change exactly what was asked and keep everything else word for word, also when you would choose differently. When a colour is \
          named, pick the shade of it that suits the rest of the room. \"Lighter\", \"darker\" and \"warmer\" are a clearly visible step from the present colour. \
          Describe in `changes` only what your new design really contains and where it will be seen; what even `custom` and `moves` cannot express goes in not_possible, never a stand-in presented as the thing they asked for. \
-         Go through the request wish by wish: each one must show in the design, or be named in not_possible. Keep the other entries of a list you change; only `custom` lists just the pieces that are new or changed, under their old name when they change (whole, with all parts), and `removed` names those that go. \
+         Go through the request wish by wish: each one must show in the design, or be named in not_possible. In `patch` give only what changes; everything you leave out stays as it is, so never repeat it. \
+         A piece that is replaced by another kind of piece is named in `removed`. \
          A picture attached here shows the thing the request talks about; only when they ask for the whole look of the picture, change every part to it."
     )));
     ask(client, content, BetaEffortLevel::Medium).await
 }
 
-pub async fn compare(client: &Client, references: Vec<Picture>, views: Vec<Picture>, design: &str) -> Result<Answer<Check>, ApiError> {
+pub async fn compare(client: &Client, references: Vec<Picture>, views: Vec<Picture>, tones: &str, design: &str) -> Result<Answer<Check>, ApiError> {
     let mut content = vec![text("Reference pictures:")];
     content.extend(references.into_iter().map(Picture::block));
     content.push(text("The 3D room built from your earlier description:"));
     content.extend(views.into_iter().map(Picture::block));
+    content.extend(measured(tones));
     content.push(text(format!(
         "Your earlier description: {design}\n\nCompare the two. The room's shape, its doors and windows and the exact models of furniture are fixed, so leave those out. \
-         Look at colours as they appear next to each other, materials, brightness and missing or wrong pieces, and correct the description. Keep what already matches."
+         Look at colours as they appear next to each other, materials, brightness and missing or wrong pieces, and correct the description. \
+         What counts is how a colour appears in the 3D room: when a surface looks greyer, darker, yellower or stronger there than in the reference, move its described colour the other way by about that much. \
+         In `patch` give only what you correct; everything you leave out stays as it is. Small differences that nobody sees from across the room need no correction."
     )));
-    ask(client, content, BetaEffortLevel::High).await
+    ask(client, content, BetaEffortLevel::Medium).await
 }
+

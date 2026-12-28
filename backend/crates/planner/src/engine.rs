@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::program::{K, LIFT_W, STAIR_L, STAIR_W, Spec};
+use crate::program::{FLIGHT_L, FLIGHT_W, K, LIFT_W, STAIR_L, STAIR_W, Spec};
 use crate::vastu::{self, Dir, Thing};
 
 pub const STEP: f64 = 0.05;
@@ -396,6 +396,9 @@ pub struct Floor<'a> {
     pub h: i32,
     pub facing: Dir,
     pub vastu: bool,
+    /// How much of the vastu weight counts while searching, 0–1. On a very
+    /// narrow plot the full weight can hide the few layouts that work at all.
+    pub pull: f32,
     pub ground: bool,
     pub home_per_floor: bool,
     /// Windows are possible on this side: enough open space beside it.
@@ -403,6 +406,10 @@ pub struct Floor<'a> {
     /// One can walk along this side.
     pub walk: [bool; 4],
     pub lift: bool,
+    /// One straight flight: on at one end, off at the other.
+    pub straight: bool,
+    /// The stairs go on to the next floor or the roof.
+    pub up: bool,
     /// Rooms and stair entrance of the floor below.
     pub below: Option<(&'a [Spec], &'a [R], usize)>,
 }
@@ -464,6 +471,14 @@ pub fn landing(core: R, entry: usize, o: R) -> f32 {
 }
 
 impl Floor<'_> {
+    /// The ends of the stairs that must be free, for stairs entered at `e`.
+    /// Two flights beside each other end where they began; a straight one
+    /// begins again above its own start on every floor.
+    pub fn ends(&self, e: usize) -> impl Iterator<Item = usize> {
+        let far = (e + 2) % 4;
+        let list = if !self.straight { [Some(e), None] } else { [self.up.then_some(e), (!self.ground).then_some(far)] };
+        list.into_iter().flatten()
+    }
     /// Half the thickness of the wall on each side of a room: outer walls
     /// also stand between a room and a balcony, porch or terrace.
     pub fn halves(&self, r: &[R], i: usize) -> [f32; 4] {
@@ -654,14 +669,17 @@ impl Floor<'_> {
             let (cw, ch) = clear(c);
             let judge_entry = |e: usize| {
                 let (across, along) = if e % 2 == 0 { (cw, ch) } else { (ch, cw) };
-                let need = if self.lift { STAIR_W + LIFT_W } else { STAIR_W };
+                let need = if self.straight { FLIGHT_W } else if self.lift { STAIR_W + LIFT_W } else { STAIR_W };
+                let long = if self.straight { FLIGHT_L } else { STAIR_L };
                 let mut m = [0.0f32; 3];
-                m[0] = (need - across).max(0.0) / need * 2.0 + (STAIR_L - along).max(0.0) / STAIR_L * 2.0;
+                m[0] = (need - across).max(0.0) / need * 2.0 + (long - along).max(0.0) / long * 2.0;
                 // ground beside the stairs is lost. A little is normal on a narrow
                 // plot; more than that must not become the hall of a large house
                 let lost = |over: f32| 3.0 * over.max(0.0) + 6.0 * (over - 1.0).max(0.0).powi(2);
-                m[1] = if m[0] > 0.0 { 0.0 } else { lost(across - need - 0.3) + lost(along - STAIR_L - 0.5) };
-                let inside = (0..n).filter(|j| reach(*j)).map(|j| (landing(r[c], e, r[j]), r[c].gap(r[j]))).fold((0.0f32, 9.0f32), |a, b| (a.0.max(b.0), a.1.min(b.1)));
+                m[1] = if m[0] > 0.0 { 0.0 } else { lost(across - need - 0.3) + lost(along - long - 0.5) };
+                let inside = (0..n).filter(|j| reach(*j)).map(|j| r[c].gap(r[j])).fold(9.0f32, f32::min);
+                let reached = self.ends(e).map(|e| (0..n).filter(|j| reach(*j)).map(|j| landing(r[c], e, r[j])).fold(0.0f32, f32::max)).fold(9.0f32, f32::min);
+                let inside = (reached, inside);
                 m[2] = if self.ground && self.home_per_floor {
                     // people upstairs must not come through this home
                     let mut best = 0.0f32;
@@ -730,7 +748,8 @@ impl Floor<'_> {
                         t.like(if best(&|j| s[j].k == K::Living) >= 0.9 { 1.0 } else { 2.0 });
                     }
                 }
-                K::Bath => need(&mut t, &|j| s[i].owner == Some(j), 0.95),
+                K::Bath | K::Dressing => need(&mut t, &|j| s[i].owner == Some(j), 0.95),
+                K::Den => need(&mut t, &reach, 1.05),
                 K::Utility => need(&mut t, &|j| s[j].k == K::Kitchen, 0.9),
                 K::Store => need(&mut t, &|j| s[j].k == K::Kitchen || reach(j), 0.9),
                 K::Balcony => need(&mut t, &|j| s[j].k.sleeps() || reach(j), 1.6),
@@ -783,6 +802,7 @@ impl Floor<'_> {
                 K::Kitchen => t.must(((1.2 - light) * 0.6).max((floor * 0.1 / 1.05 - glass) * 0.8)),
                 K::Bath | K::Common => t.like(9.0 * (0.9 - light).max(0.0)),
                 K::Dining => t.like(2.0 * (1.2 - light).max(0.0)),
+                K::Den => t.like(6.0 * (1.5 - light).max(0.0)),
                 K::Utility => t.like(4.0 * (0.9 - light).max(0.0)),
                 K::Parking => t.must(if r[i].y0 == 0 { 0.0 } else { 1.0 + r[i].y0 as f32 * U * 0.3 }),
                 K::Sitout => t.must(if r[i].y0 == 0 { 0.0 } else { 0.6 + r[i].y0 as f32 * U * 0.3 }),
@@ -828,9 +848,9 @@ impl Floor<'_> {
                     Thing::Parking | Thing::Store | Thing::Utility | Thing::Open => 2.0,
                     _ => 4.0,
                 };
-                t.like(VASTU * weight * (1.0 - v));
+                t.like(VASTU * self.pull * weight * (1.0 - v));
                 if v < 0.35 {
-                    t.like(VASTU * weight * 1.2);
+                    t.like(VASTU * self.pull * weight * 1.2);
                 }
             }
         }
@@ -838,7 +858,7 @@ impl Floor<'_> {
         if self.ground {
             match self.doors(r) {
                 None => t.must(1.0),
-                Some((v, ..)) => t.like(if self.vastu { 13.0 * (1.0 - v).max(0.0) } else { 0.5 * (1.0 - v).max(0.0) }),
+                Some((v, ..)) => t.like(if self.vastu { 13.0 * self.pull * (1.0 - v).max(0.0) } else { 0.5 * (1.0 - v).max(0.0) }),
             }
         }
 
@@ -889,6 +909,36 @@ impl Floor<'_> {
         let mut rooms: Vec<usize> = (0..self.specs.len()).collect();
         t.root = t.random(&mut rooms, self.specs, rng);
         self.anneal(t, rng, turns, 40.0)
+    }
+
+    /// The ground floor of a narrow house: rooms in rows from the street to the
+    /// back, the stairs and the way past them in the middle.
+    pub fn rows(&self, rng: &mut Rng, turns: u32) -> (Tree, Verdict) {
+        let mut rows: [Vec<usize>; 4] = Default::default();
+        for (i, s) in self.specs.iter().enumerate() {
+            let row = match s.k {
+                K::Living | K::LivingDining | K::Parking | K::Sitout => 0,
+                K::Core | K::Passage | K::Dining | K::Pooja | K::Family | K::Store => 1,
+                K::Common | K::Study | K::Den => 1 + rng.below(2),
+                K::Kitchen | K::Utility => 2 + rng.below(2),
+                K::Master | K::Bed => 2 + rng.below(2),
+                K::Bath | K::Dressing | K::Balcony | K::Terrace => 3,
+            };
+            rows[row].push(i);
+        }
+        let mut t = Tree::empty();
+        let area = |v: &[usize]| v.iter().map(|i| self.specs[*i].target).sum::<f32>();
+        let mut all: Option<(u8, f32)> = None;
+        for row in rows.iter_mut().filter(|r| !r.is_empty()) {
+            let a = area(row);
+            let part = t.random(row, self.specs, rng);
+            all = Some(match all {
+                Some((node, sum)) => (t.cut(node, part, false, sum / (sum + a), false), sum + a),
+                None => (part, a),
+            });
+        }
+        t.root = all.map_or(NONE, |a| a.0);
+        self.anneal(t, rng, turns, 25.0)
     }
 
     /// A finished floor again after small changes to the wishes.
