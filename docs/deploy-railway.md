@@ -25,6 +25,7 @@ is no separate API address and no CORS setting.
 | `marketing` | `backend/Dockerfile` | 8107 | `DATABASE_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`, `ANTHROPIC_API_KEY` (typed in on Railway) |
 | `works` | `backend/Dockerfile` | 8108 | `DATABASE_URL` |
 | `planner` | `backend/Dockerfile` | 8109 | `ANTHROPIC_API_KEY` (typed in on Railway; only for wishes in words) |
+| `documents` | `backend/Dockerfile` | 8110 | `DATABASE_URL`, `ANTHROPIC_API_KEY` (typed in on Railway) |
 
 Every backend service also gets `JWT_SECRET`, `INTERNAL_KEY`, `BIND_ADDR`, its
 port and the addresses of the others. Railway makes the secrets itself.
@@ -32,7 +33,7 @@ port and the addresses of the others. Railway makes the secrets itself.
 ## First time
 
 1. **Plan:** Hobby or higher. The trial allows 5 services in a project and the
-   Free plan 3; this needs 12.
+   Free plan 3; this needs 13.
 2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
    read both repositories.
 3. **Tools** (Node 22 or newer), in the backend repository:
@@ -53,7 +54,7 @@ port and the addresses of the others. Railway makes the secrets itself.
    `identity` service's Variables. Change it in the app under Settings; the
    variable is only used to create the first admin.
 8. **Reading photos and AI writing (optional):** add `ANTHROPIC_API_KEY` to `design`,
-   `marketing` and `planner` > Variables.
+   `marketing`, `planner` and `documents` > Variables.
 9. **Marketing:** redeploy `marketing` once the public address exists, then connect
    the accounts in the app under Marketing > Set up. Instagram pictures work only
    with the public address. For YouTube add `<web address>/api/v1/hooks/google/callback`

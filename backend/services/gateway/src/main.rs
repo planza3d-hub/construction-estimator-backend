@@ -36,10 +36,11 @@ enum Service {
     Marketing,
     Works,
     Planner,
+    Documents,
 }
 
 impl Service {
-    const ALL: [Service; 9] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner];
+    const ALL: [Service; 10] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner, Service::Documents];
 
     /// Name, environment variable with its URL, default URL.
     fn info(self) -> (&'static str, &'static str, &'static str) {
@@ -53,6 +54,7 @@ impl Service {
             Service::Marketing => ("marketing", "MARKETING_URL", "http://127.0.0.1:8107"),
             Service::Works => ("works", "WORKS_URL", "http://127.0.0.1:8108"),
             Service::Planner => ("planner", "PLANNER_URL", "http://127.0.0.1:8109"),
+            Service::Documents => ("documents", "DOCUMENTS_URL", "http://127.0.0.1:8110"),
         }
     }
 }
@@ -68,6 +70,7 @@ fn route(method: &Method, path: &str) -> Option<Service> {
         ["planner", ..] => Service::Planner,
         ["marketing" | "hooks", ..] => Service::Marketing,
         ["works" | "shared", ..] => Service::Works,
+        ["docs" | "paper", ..] => Service::Documents,
         ["projects", _, "estimates"] if method == Method::POST => Service::Estimation,
         ["estimates", "compare"] | ["estimates", _, "export.xlsx"] => Service::Estimation,
         ["locations" | "intake" | "norms" | "structure" | "estimate", ..] => Service::Estimation,
@@ -166,8 +169,8 @@ async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response
         if !gw.hooks.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
         }
-    } else if path.starts_with("shared/") {
-        // The works service checks the key in the link.
+    } else if path.starts_with("shared/") || path.starts_with("paper/") {
+        // The works and documents services check the key in the link.
         if !gw.shared.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
         }
@@ -274,6 +277,8 @@ mod tests {
             (&g, "works/projects/1", Works),
             (&g, "shared/key", Works),
             (&p, "planner/suggest", Planner),
+            (&g, "docs/1", Documents),
+            (&p, "paper/key/sign", Documents),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");
         }

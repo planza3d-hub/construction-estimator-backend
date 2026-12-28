@@ -19,6 +19,7 @@ x-service: &service
     PLANNER_URL: http://planner:8109
     MARKETING_URL: http://marketing:8107
     WORKS_URL: http://works:8108
+    DOCUMENTS_URL: http://documents:8110
 
 services:
   postgres:
@@ -74,6 +75,13 @@ services:
     <<: *service
     build: { context: backend, args: { SERVICE: works-service } }
     depends_on: { postgres: { condition: service_healthy } }
+  documents:
+    <<: *service
+    build: { context: backend, args: { SERVICE: documents-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      <<: *env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
 volumes:
   db:

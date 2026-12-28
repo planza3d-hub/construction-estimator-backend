@@ -1,0 +1,27 @@
+[package]
+name = "documents-service"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+service-kit.workspace = true
+database.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rust_decimal.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tokio-stream = "0.1"
+axum.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+base64.workspace = true
+sha2 = "0.10"
+schemars = "1"
+anthropic = { version = "0.5", features = ["schemars"] }
+
+[dev-dependencies]
+anthropic = { version = "0.5", features = ["schemars", "test-util"] }

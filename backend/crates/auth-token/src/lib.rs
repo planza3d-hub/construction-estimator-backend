@@ -42,6 +42,8 @@ pub enum Do {
     Changes,
     /// The customer's page and the link to it.
     Customer,
+    /// Write company papers. Papers with prices also need `SeeCost`.
+    Documents,
 }
 
 impl Role {
@@ -74,10 +76,10 @@ impl Role {
             Role::Admin => true,
             // everything but approving and paying bills
             Role::Estimator => what != PayBills,
-            Role::SiteEngineer => what == Site,
-            Role::Purchase => matches!(what, Rates | SeeCost | Orders),
-            Role::Accounts => matches!(what, SeeCost | PayBills | Payments),
-            Role::Sales => matches!(what, SeeCost | Marketing | SeeMarketing | Changes | Customer),
+            Role::SiteEngineer => matches!(what, Site | Documents),
+            Role::Purchase => matches!(what, Rates | SeeCost | Orders | Documents),
+            Role::Accounts => matches!(what, SeeCost | PayBills | Payments | Documents),
+            Role::Sales => matches!(what, SeeCost | Marketing | SeeMarketing | Changes | Customer | Documents),
             Role::Viewer => matches!(what, SeeCost | SeeMarketing),
         }
     }

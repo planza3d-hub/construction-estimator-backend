@@ -1,4 +1,4 @@
-// The whole hosted project in one file: database, 8 services and the web app.
+// The whole hosted project in one file: database, 11 services and the web app.
 // Preview with `railway config plan`, create or update with `railway config apply`.
 // Step by step: docs/deploy-railway.md
 //
@@ -28,6 +28,7 @@ export default defineRailway(() => {
     PLANNER_URL: address("planner", 8109),
     MARKETING_URL: address("marketing", 8107),
     WORKS_URL: address("works", 8108),
+    DOCUMENTS_URL: address("documents", 8110),
   };
   const common = {
     replicas: { [REGION]: 1 },
@@ -133,6 +134,12 @@ export default defineRailway(() => {
       CORS_ORIGINS: "https://${{web.RAILWAY_PUBLIC_DOMAIN}}",
     },
   });
+  const documents = service("documents", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: { ...inner("documents-service", 8110, "DOCUMENTS_PORT"), DATABASE_URL },
+  });
   const works = service("works", {
     ...code(),
     ...common,
@@ -155,7 +162,7 @@ export default defineRailway(() => {
 
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
-    variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY"] },
-    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner]), group("Data", [db, files])],
+    variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY", "documents/ANTHROPIC_API_KEY"] },
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner, documents]), group("Data", [db, files])],
   });
 });

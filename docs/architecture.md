@@ -13,7 +13,8 @@ changing the frontend.
                            ├─ design      :8106    (stores nothing) ── Claude API
                            ├─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, YouTube, Google AI, Sarvam, Claude API
                            ├─ works       :8108 ── wrk_* tables
-                           └─ planner     :8109    (stores nothing) ── Claude API
+                           ├─ planner     :8109    (stores nothing) ── Claude API
+                           └─ documents   :8110 ── doc_* tables ── Claude API
 ```
 
 | Service | Does | Calls |
@@ -28,6 +29,7 @@ changing the frontend.
 | `marketing-service` | Ads and their results, leads, WhatsApp chats and templates, AI calls, follow-ups | projects (audit), Meta, Google Ads, Sarvam, Claude API |
 | `works-service` | Work after the order: stages, photos, payments, extra work, contractors, quality, the customer page | projects (files, plans for the 3D home, audit) |
 | `planner-service` | Plan maker: suggests complete house plans for a plot and a wish list, and changes them on request | Claude API (only for wishes written in words) |
+| `documents-service` | Quotations, orders, agreements, bills and letters: papers with versions, numbers, approval, signatures and the link for the other side, letterhead, own templates and clauses, writing and checking with AI | Claude API (only for the assistant) |
 
 ## Rules
 
@@ -35,17 +37,18 @@ changing the frontend.
    ask over HTTP. No foreign keys cross services.
 2. **Public paths** are under `/api/v1` and need the user's token. **Internal
    paths** are under `/internal`, need `INTERNAL_KEY`, and are never routed by
-   the gateway. The customer page (`/api/v1/shared/{key}`) is the one part of the
-   app without a user token: the key in its link opens one project.
+   the gateway. The customer page (`/api/v1/shared/{key}`) and a sent
+   document (`/api/v1/paper/{key}`) are the only parts of the app without a user
+   token: the key in the link opens one project or one paper.
 3. **Calculation lives in libraries** (`backend/crates`), not in services. A
    service is a thin program that links only the libraries it needs.
 4. **No built-in secrets.** A service will not start without `JWT_SECRET` and
    `INTERNAL_KEY`.
 
-All five database-owning services use one PostgreSQL database today and share
+All six database-owning services use one PostgreSQL database today and share
 `backend/migrations`. Each also accepts its own URL (`PRICING_DATABASE_URL`…).
 To really split one off, give it its own migrations folder first. A service built
-before a new migration refuses to start after it: release all five together.
+before a new migration refuses to start after it: release all six together.
 
 ## Adding a feature
 
@@ -163,3 +166,18 @@ is missing.
 
 Development, from the project folder: `./scripts/dev.ps1`, then `npm run dev`
 in `frontend`. Containers: `docker compose up --build`.
+
+## Documents
+
+A paper is stored as the JSON of its editor (`data`: content, page, fields). The
+web app draws it in three places from the same parts: the editor, the small
+pictures and the page behind the link (`frontend/src/components/documents`). Page
+breaks are measured in the browser, so PDF and print are what one sees. Word files
+are written and read in the browser too (`src/lib/documents/docx-*.ts`), without
+an outside service. Sums, taxes and amounts in words are worked out by code
+(`smart.ts`), never by the assistant. The assistant only suggests: a change goes
+on the paper when the user takes it. Bank details never reach it.
+
+A number is given when a paper is finished, in the same transaction, so none is
+missing or used twice. After that the text is locked; opening it again makes a new
+revision. A paper the other side has signed cannot be opened again.

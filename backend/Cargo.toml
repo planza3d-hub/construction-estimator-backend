@@ -30,6 +30,7 @@ members = [
     "services/marketing-service",
     "services/works-service",
     "services/planner-service",
+    "services/documents-service",
 ]
 
 [workspace.package]

@@ -304,6 +304,36 @@ The customer page, without a user token. The key comes from the link:
 | POST | `/shared/{key}/changes/{id}` | `{ approve, name, code, note }` |
 | POST | `/shared/{key}/defects` | `{ title, place }` |
 
+## Documents
+
+Under `/docs`, for every role but the viewer (who may read). Papers with prices
+need the right to see costs; offers and salary slips are seen by their writer and
+administrators.
+
+| Method | Path | Does |
+|---|---|---|
+| GET · POST | `/docs` | List (`?project=`, `?bin=true`) · new paper |
+| GET · PUT · DELETE | `/docs/{id}` | One · save (`rev` of the state it was made on; 409 `changed` when someone was faster) · to the bin, and from there for good |
+| POST | `/docs/{id}/restore` | Out of the bin |
+| GET · POST | `/docs/{id}/versions` · `/docs/versions/{version}` | Older states · keep one with a name · one of them |
+| POST | `/docs/{id}/steps/{step}` | `ask`, `back`, `approve`, `finish`, `sent`, `reopen`, `cancel` |
+| POST | `/docs/{id}/share` | `{ on, phone, new_link }`: the link for the other side |
+| POST · DELETE | `/docs/{id}/sign` | Sign for the company · take it back |
+| GET · PUT | `/docs/company` | Letterhead, bank, numbers, approval (changed by administrators) |
+| GET · POST · PUT · DELETE | `/docs/templates`, `/docs/clauses` | Own templates and clauses |
+| POST · GET | `/docs/files`, `/docs/files/{id}` | Pictures on papers |
+| POST | `/docs/ai/write` | A whole paper from words and files; the answer is streamed as text |
+| POST | `/docs/ai/change` · `/ai/edit` · `/ai/check` | Marked text · suggestions for the paper · what is missing or risky |
+
+The page of the other side, without sign-in:
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/paper/{key}` | The paper (`?look=true` does not count as a visit) |
+| GET | `/paper/{key}/files/{file}` | A picture on it |
+| POST | `/paper/{key}/sign` | `{ slot, name, image, code }`; code: last 4 digits of the phone, when one is set |
+| POST | `/paper/{key}/decline` | `{ name, note, code }` |
+
 ## Warnings added in December 2026
 
 `Issue.code` values the screens and the BOQ can show. None of them blocks a calculation.

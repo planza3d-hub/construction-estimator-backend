@@ -781,6 +781,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "documents-service"
+version = "0.1.0"
+dependencies = [
+ "anthropic",
+ "anyhow",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "database",
+ "rust_decimal",
+ "schemars",
+ "serde",
+ "serde_json",
+ "service-kit",
+ "sha2 0.10.9",
+ "sqlx",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "dotenvy"
 version = "0.15.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
