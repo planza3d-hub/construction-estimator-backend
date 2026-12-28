@@ -81,7 +81,7 @@ impl<S: WithKeys + Send + Sync> FromRequestParts<S> for InternalCall {
 }
 
 /// Compare without stopping at the first difference.
-fn same(a: &[u8], b: &[u8]) -> bool {
+pub fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 

@@ -31,6 +31,8 @@ members = [
     "services/works-service",
     "services/planner-service",
     "services/documents-service",
+    "services/visits-service",
+    "services/visit-builder",
 ]
 
 [workspace.package]
@@ -96,3 +98,7 @@ opt-level = 2
 # the plan maker tries thousands of arrangements
 [profile.dev.package.planner]
 opt-level = 3
+
+# it counts pixels and packs millions of points
+[profile.dev.package.visit-builder]
+opt-level = 2

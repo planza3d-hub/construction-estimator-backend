@@ -37,10 +37,11 @@ enum Service {
     Works,
     Planner,
     Documents,
+    Visits,
 }
 
 impl Service {
-    const ALL: [Service; 10] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner, Service::Documents];
+    const ALL: [Service; 11] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner, Service::Documents, Service::Visits];
 
     /// Name, environment variable with its URL, default URL.
     fn info(self) -> (&'static str, &'static str, &'static str) {
@@ -55,6 +56,7 @@ impl Service {
             Service::Works => ("works", "WORKS_URL", "http://127.0.0.1:8108"),
             Service::Planner => ("planner", "PLANNER_URL", "http://127.0.0.1:8109"),
             Service::Documents => ("documents", "DOCUMENTS_URL", "http://127.0.0.1:8110"),
+            Service::Visits => ("visits", "VISITS_URL", "http://127.0.0.1:8111"),
         }
     }
 }
@@ -71,6 +73,7 @@ fn route(method: &Method, path: &str) -> Option<Service> {
         ["marketing" | "hooks", ..] => Service::Marketing,
         ["works" | "shared", ..] => Service::Works,
         ["docs" | "paper", ..] => Service::Documents,
+        ["visits" | "tour" | "builder", ..] => Service::Visits,
         ["projects", _, "estimates"] if method == Method::POST => Service::Estimation,
         ["estimates", "compare"] | ["estimates", _, "export.xlsx"] => Service::Estimation,
         ["locations" | "intake" | "norms" | "structure" | "estimate", ..] => Service::Estimation,
@@ -169,8 +172,9 @@ async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response
         if !gw.hooks.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
         }
-    } else if path.starts_with("shared/") || path.starts_with("paper/") {
-        // The works and documents services check the key in the link.
+    } else if path.starts_with("shared/") || path.starts_with("paper/") || path.starts_with("tour/") || path.starts_with("builder/") {
+        // The works, documents and visits services check the key in the link; a
+        // rented machine that builds property visits shows a key as well.
         if !gw.shared.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
         }
@@ -183,9 +187,12 @@ async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response
 
     let (name, _, _) = service.info();
     let target = format!("{}{}", gw.url(service), parts.uri.path_and_query().map(|p| p.as_str()).unwrap_or("/"));
+    // a film or a 3D home may take long on a slow phone connection
+    let patience = Duration::from_secs(if path.starts_with("tour/") && path.contains("/files/") || path.ends_with("/film") { 3600 } else { 200 });
     let res = gw
         .http
         .request(parts.method, target)
+        .timeout(patience)
         .headers(clean(parts.headers))
         .body(reqwest::Body::wrap_stream(body.into_data_stream()))
         .send()
@@ -279,6 +286,9 @@ mod tests {
             (&p, "planner/suggest", Planner),
             (&g, "docs/1", Documents),
             (&p, "paper/key/sign", Documents),
+            (&g, "visits/1", Visits),
+            (&g, "tour/key/files/1/part0.spz", Visits),
+            (&p, "builder/claim", Visits),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");
         }

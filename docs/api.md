@@ -1,6 +1,6 @@
 # API Contract – v1
 
-Base URL: `http://localhost:8080/api/v1` (the gateway; see [architecture.md](architecture.md) for the services behind it) · JSON everywhere (snake_case) · Auth: `Authorization: Bearer <jwt>` on every route except `/auth/login`, `/health`, `/hooks/…` and `/shared/…`.
+Base URL: `http://localhost:8080/api/v1` (the gateway; see [architecture.md](architecture.md) for the services behind it) · JSON everywhere (snake_case) · Auth: `Authorization: Bearer <jwt>` on every route except `/auth/login`, `/health`, `/hooks/…`, `/shared/…`, `/paper/…`, `/tour/…` and `/builder/…` (own key).
 
 Errors: HTTP 4xx/5xx with body `{ "error": { "code": "string", "message": "string", "details": any|null } }`.
 
@@ -333,6 +333,30 @@ The page of the other side, without sign-in:
 | GET | `/paper/{key}/files/{file}` | A picture on it |
 | POST | `/paper/{key}/sign` | `{ slot, name, image, code }`; code: last 4 digits of the phone, when one is set |
 | POST | `/paper/{key}/decline` | `{ name, note, code }` |
+
+## Property visits
+
+| Method | Path | Does |
+|---|---|---|
+| GET · POST | `/visits` | Homes · new one |
+| GET · PUT · DELETE | `/visits/{id}` | One · save · delete with films and links |
+| POST | `/visits/{id}/scans` | A new film `{ name, size, quality }`: `quick`, `good` or `best` |
+| PUT | `/visits/scans/{id}/film?at=` | One piece of the film, from this byte on |
+| POST | `/visits/scans/{id}/start` · `/read` | Build (again) · name the rooms with AI |
+| DELETE | `/visits/scans/{id}` | Film and its 3D home |
+| GET · POST | `/visits/{id}/links` | Links with their numbers · new one |
+| PUT · DELETE | `/visits/links/{id}` | Change, switch off · delete |
+| GET · POST | `/visits/links/{id}/live` | Walk together: hear (one JSON per line) · say |
+| PUT | `/visits/notes/{id}` | A question is answered |
+| GET | `/visits/builder` | Is a building machine there, how many wait |
+
+The visitor, without sign-in: `GET /tour/{key}`, `GET /tour/{key}/files/{scan}/{name}`
+(with `Range`), `POST /tour/{key}/here` (time and rooms), `POST /tour/{key}/notes`
+(question, visit or like), `GET · POST /tour/{key}/live`.
+
+A builder on a rented machine, with the header `x-builder-key`: `POST /builder/claim`,
+`GET /builder/{run}/film`, `POST /builder/{run}/beat`,
+`PUT /builder/{run}/files/{name}?at=&size=`, `POST /builder/{run}/end`.
 
 ## Warnings added in December 2026
 

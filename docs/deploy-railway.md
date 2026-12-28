@@ -1,11 +1,12 @@
 # Hosting on Railway
 
 Everything is described in [`.railway/railway.ts`](../.railway/railway.ts): one
-PostgreSQL database, the 10 backend services, the web app and a disk for uploads.
+PostgreSQL database, the 12 backend services, the web app and two disks for uploads.
 
 ```
-visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing, marketing, works ── Postgres
+visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing, marketing, works, documents, visits ── Postgres
                                                                    ├─ projects ── disk "uploaded-files"
+                                                                   ├─ visits ── disk "visit-files"
                                                                    └─ cad, estimation, design, planner
 ```
 
@@ -26,6 +27,7 @@ is no separate API address and no CORS setting.
 | `works` | `backend/Dockerfile` | 8108 | `DATABASE_URL` |
 | `planner` | `backend/Dockerfile` | 8109 | `ANTHROPIC_API_KEY` (typed in on Railway; only for wishes in words) |
 | `documents` | `backend/Dockerfile` | 8110 | `DATABASE_URL`, `ANTHROPIC_API_KEY` (typed in on Railway) |
+| `visits` | `backend/Dockerfile` | 8111 | `DATABASE_URL`, `STORAGE_DIR`, `RAILWAY_RUN_UID`, `BUILDER_KEY`; `ANTHROPIC_API_KEY` (typed in on Railway, names the rooms) |
 
 Every backend service also gets `JWT_SECRET`, `INTERNAL_KEY`, `BIND_ADDR`, its
 port and the addresses of the others. Railway makes the secrets itself.
@@ -33,7 +35,7 @@ port and the addresses of the others. Railway makes the secrets itself.
 ## First time
 
 1. **Plan:** Hobby or higher. The trial allows 5 services in a project and the
-   Free plan 3; this needs 13.
+   Free plan 3; this needs 14.
 2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
    read both repositories.
 3. **Tools** (Node 22 or newer), in the backend repository:
@@ -54,7 +56,7 @@ port and the addresses of the others. Railway makes the secrets itself.
    `identity` service's Variables. Change it in the app under Settings; the
    variable is only used to create the first admin.
 8. **Reading photos and AI writing (optional):** add `ANTHROPIC_API_KEY` to `design`,
-   `marketing`, `planner` and `documents` > Variables.
+   `marketing`, `planner`, `documents` and `visits` > Variables.
 9. **Marketing:** redeploy `marketing` once the public address exists, then connect
    the accounts in the app under Marketing > Set up. Instagram pictures work only
    with the public address. For YouTube add `<web address>/api/v1/hooks/google/callback`
@@ -62,6 +64,15 @@ port and the addresses of the others. Railway makes the secrets itself.
 
 Check: `https://<web address>/api/v1/health` must say `"status":"ok"` with every
 service `true`.
+
+## Property visits: the building machine
+
+Railway has no graphics cards, so `visit-builder` runs elsewhere: on an office PC
+or a rented GPU machine (NVIDIA, 8 GB of graphics memory or more). It fetches its
+work from the web address, so nothing has to reach it from outside. Copy
+`BUILDER_KEY` from the `visits` service; the other variables are in
+[architecture.md](architecture.md#property-visits). The machine may be switched off
+when no film waits.
 
 ## Updates
 

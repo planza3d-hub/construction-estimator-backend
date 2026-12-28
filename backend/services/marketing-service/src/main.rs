@@ -31,7 +31,7 @@ use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use service_kit::{Do, ApiError, ApiResult, AuthUser, Keys, ServiceClient, WithKeys, env_or};
+use service_kit::{Do, InternalCall, ApiError, ApiResult, AuthUser, Keys, ServiceClient, WithKeys, env_or};
 use uuid::Uuid;
 
 use crate::accounts::{Account, load, ready};
@@ -103,6 +103,7 @@ async fn main() -> anyhow::Result<()> {
     let m = "/api/v1/marketing";
     let p = |x: &str| format!("{m}/{x}");
     let hooks = Router::new()
+        .route("/internal/leads", post(visit_lead))
         .route("/api/v1/hooks/meta", get(hooks::meta_hello).post(hooks::meta))
         .route("/api/v1/hooks/google", post(hooks::google))
         .route("/api/v1/hooks/google/callback", get(hooks::google_back))
@@ -401,6 +402,12 @@ async fn file_lead(s: &App, b: &NewLead, fallback: &str, set: &Settings) -> Resu
 async fn add_lead(State(s): State<App>, u: AuthUser, Json(b): Json<NewLead>) -> ApiResult<Json<Value>> {
     u.require(Do::Marketing)?;
     let r = file_lead(&s, &b, "manual", &settings(&s).await?).await.map_err(ApiError::validation)?;
+    Ok(Json(json!({ "id": r.lead, "new": r.new })))
+}
+
+/// A visitor of a property wants to come: from visits-service.
+async fn visit_lead(State(s): State<App>, _i: InternalCall, Json(b): Json<NewLead>) -> ApiResult<Json<Value>> {
+    let r = file_lead(&s, &b, "website", &settings(&s).await?).await.map_err(ApiError::validation)?;
     Ok(Json(json!({ "id": r.lead, "new": r.new })))
 }
 

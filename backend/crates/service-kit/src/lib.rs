@@ -37,10 +37,14 @@ fn secret(key: &str) -> anyhow::Result<String> {
 /// refuses to start without them: there is no built-in default.
 pub fn init() -> anyhow::Result<Keys> {
     let _ = dotenvy::dotenv();
+    logs();
+    Ok(Keys { jwt: Arc::from(secret("JWT_SECRET")?.into_bytes()), internal: Arc::from(secret("INTERNAL_KEY")?) })
+}
+
+pub fn logs() {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,sqlx=warn,tower_http=info".into()))
         .init();
-    Ok(Keys { jwt: Arc::from(secret("JWT_SECRET")?.into_bytes()), internal: Arc::from(secret("INTERNAL_KEY")?) })
 }
 
 pub fn max_upload_bytes() -> anyhow::Result<usize> {

@@ -14,7 +14,10 @@ changing the frontend.
                            ├─ marketing   :8107 ── mkt_* tables ── Meta, WhatsApp, Google Ads, YouTube, Google AI, Sarvam, Claude API
                            ├─ works       :8108 ── wrk_* tables
                            ├─ planner     :8109    (stores nothing) ── Claude API
-                           └─ documents   :8110 ── doc_* tables ── Claude API
+                           ├─ documents   :8110 ── doc_* tables ── Claude API
+                           └─ visits      :8111 ── vst_* tables, films and 3D homes ── Claude API
+                                   ↑ asks for work
+                              visit-builder (no port, wants a graphics card) ── ffmpeg, COLMAP, Brush
 ```
 
 | Service | Does | Calls |
@@ -30,6 +33,8 @@ changing the frontend.
 | `works-service` | Work after the order: stages, photos, payments, extra work, contractors, quality, the customer page | projects (files, plans for the 3D home, audit) |
 | `planner-service` | Plan maker: suggests complete house plans for a plot and a wish list, and changes them on request | Claude API (only for wishes written in words) |
 | `documents-service` | Quotations, orders, agreements, bills and letters: papers with versions, numbers, approval, signatures and the link for the other side, letterhead, own templates and clauses, writing and checking with AI | Claude API (only for the assistant) |
+| `visits-service` | Property visits: the company's films, the finished 3D homes, rooms and labels, the links for customers, questions, visits together | marketing (a lead), Claude API (only to name the rooms) |
+| `visit-builder` | Turns a film into a 3D home, one after the other. Listens to nobody: it asks visits for work | visits |
 
 ## Rules
 
@@ -38,17 +43,19 @@ changing the frontend.
 2. **Public paths** are under `/api/v1` and need the user's token. **Internal
    paths** are under `/internal`, need `INTERNAL_KEY`, and are never routed by
    the gateway. The customer page (`/api/v1/shared/{key}`) and a sent
-   document (`/api/v1/paper/{key}`) are the only parts of the app without a user
-   token: the key in the link opens one project or one paper.
+   document (`/api/v1/paper/{key}`) and a property visit (`/api/v1/tour/{key}`) are the
+   only parts of the app without a user token: the key in the link opens one
+   project, one paper or one home. A builder on a rented machine uses
+   `/api/v1/builder` with `BUILDER_KEY`, which opens nothing else.
 3. **Calculation lives in libraries** (`backend/crates`), not in services. A
    service is a thin program that links only the libraries it needs.
 4. **No built-in secrets.** A service will not start without `JWT_SECRET` and
    `INTERNAL_KEY`.
 
-All six database-owning services use one PostgreSQL database today and share
+All seven database-owning services use one PostgreSQL database today and share
 `backend/migrations`. Each also accepts its own URL (`PRICING_DATABASE_URL`…).
 To really split one off, give it its own migrations folder first. A service built
-before a new migration refuses to start after it: release all six together.
+before a new migration refuses to start after it: release all seven together.
 
 ## Adding a feature
 
@@ -63,8 +70,7 @@ before a new migration refuses to start after it: release all six together.
    `route`, and add the paths to the routing test.
 4. Add it to `scripts/dev.ps1`, `docker-compose.yml` and `.railway/railway.ts`.
 
-Likely next ones: photoreal rendering (long jobs, wants its own queue and a
-graphics card) and notifications.
+Likely next one: notifications.
 
 ## Plan maker
 
@@ -181,3 +187,27 @@ on the paper when the user takes it. Bank details never reach it.
 A number is given when a paper is finished, in the same transaction, so none is
 missing or used twice. After that the text is locked; opening it again makes a new
 revision. A paper the other side has signed cannot be opened again.
+
+## Property visits
+
+A film of the real house becomes a cloud of a million or more small soft blobs of
+colour ("Gaussian splats") that can be looked at from any side. `visit-builder`:
+
+1. picks the sharpest pictures of the film (ffmpeg),
+2. works out where the camera stood in each (COLMAP). Places the film does not
+   join become parts of their own, linked by "doors" in the viewer,
+3. sets the home upright and to size. The size comes from the height a phone is
+   held at; one measured length in the app corrects it,
+4. trains the blobs on the graphics card (Brush) and packs them (`.spz`).
+
+The browser draws them with Spark on three.js (`frontend/src/components/visits`).
+A visitor can go only where the film went, because nothing else was seen.
+
+Films come in pieces and go on after a broken connection. A job is held by a sign
+of life every few seconds; after three silent minutes it goes back into the queue.
+
+**Building on a rented machine.** Only the builder needs a graphics card. Set
+`BUILDER_KEY` (32 characters or more) on `visits`, and on the rented machine:
+`BUILDER_KEY`, `VISITS_URL=https://<web address>`, `COLMAP`, `BRUSH`, `FFMPEG`,
+`FFPROBE`, `BUILDER_DIR`. It never gets the database, `INTERNAL_KEY` or `JWT_SECRET`,
+and opens no port. More than one builder can work at the same time.

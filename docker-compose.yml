@@ -20,6 +20,7 @@ x-service: &service
     MARKETING_URL: http://marketing:8107
     WORKS_URL: http://works:8108
     DOCUMENTS_URL: http://documents:8110
+    VISITS_URL: http://visits:8111
 
 services:
   postgres:
@@ -82,7 +83,18 @@ services:
     environment:
       <<: *env
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  # visit-builder runs outside: it wants a graphics card (docs/architecture.md)
+  visits:
+    <<: *service
+    build: { context: backend, args: { SERVICE: visits-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      <<: *env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      BUILDER_KEY: ${BUILDER_KEY:-}
+    volumes: ["films:/app/data"]
 
 volumes:
   db:
   files:
+  films:

@@ -3945,6 +3945,45 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "visit-builder"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "flate2",
+ "futures-util",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "service-kit",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "visits-service"
+version = "0.1.0"
+dependencies = [
+ "anthropic",
+ "anyhow",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "database",
+ "schemars",
+ "serde",
+ "serde_json",
+ "service-kit",
+ "sqlx",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "want"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

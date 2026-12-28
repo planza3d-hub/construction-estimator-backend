@@ -1,4 +1,4 @@
-// The whole hosted project in one file: database, 11 services and the web app.
+// The whole hosted project in one file: database, 12 services and the web app.
 // Preview with `railway config plan`, create or update with `railway config apply`.
 // Step by step: docs/deploy-railway.md
 //
@@ -16,6 +16,8 @@ export default defineRailway(() => {
   const db = postgres("Postgres", { region: REGION, volume: { region: REGION, backupSchedules: DAILY } });
   const files = volume("uploaded-files", { region: REGION, sizeMB: 5000 });
 
+  const films = volume("visit-files", { region: REGION, sizeMB: 50000 });
+
   const DATABASE_URL = db.env.DATABASE_URL;
   const address = (name: string, port: number) => `http://${name}.railway.internal:${port}`;
   const URLS = {
@@ -29,6 +31,7 @@ export default defineRailway(() => {
     MARKETING_URL: address("marketing", 8107),
     WORKS_URL: address("works", 8108),
     DOCUMENTS_URL: address("documents", 8110),
+    VISITS_URL: address("visits", 8111),
   };
   const common = {
     replicas: { [REGION]: 1 },
@@ -140,6 +143,20 @@ export default defineRailway(() => {
     healthcheck: "/health",
     env: { ...inner("documents-service", 8110, "DOCUMENTS_PORT"), DATABASE_URL },
   });
+  // The films become 3D homes on a machine with a graphics card, outside Railway.
+  const visits = service("visits", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    volumeMounts: { "/app/data": { ...films, backupSchedules: DAILY } },
+    env: {
+      ...inner("visits-service", 8111, "VISITS_PORT"),
+      DATABASE_URL,
+      STORAGE_DIR: "/app/data/files",
+      RAILWAY_RUN_UID: "0",
+      BUILDER_KEY: { generator: "${{secret(64)}}" },
+    },
+  });
   const works = service("works", {
     ...code(),
     ...common,
@@ -162,7 +179,7 @@ export default defineRailway(() => {
 
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
-    variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY", "documents/ANTHROPIC_API_KEY"] },
-    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner, documents]), group("Data", [db, files])],
+    variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY", "documents/ANTHROPIC_API_KEY", "visits/ANTHROPIC_API_KEY"] },
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner, documents, visits]), group("Data", [db, files, films])],
   });
 });
