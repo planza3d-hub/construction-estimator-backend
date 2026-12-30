@@ -55,6 +55,11 @@ granite,Granite 18 mm,flooring,sqft,6802,18
 marble,Marble 18 mm,flooring,sqft,6802,18
 kota_stone,Kota stone 25 mm,flooring,sqft,6802,18
 wooden_flooring,Engineered wood flooring,flooring,sqft,4418,18
+terrazzo_tile,Terrazzo tiles 600×600,flooring,sqft,6810,18
+tile_patterned,Patterned cement tiles 200×200,flooring,sqft,6810,18
+tile_terracotta,Terracotta floor tiles 300×300,flooring,sqft,6907,18
+paver_block,Interlocking paver blocks 60 mm,flooring,sqft,6810,18
+cobble_stone,Granite cobble stones 100×100,flooring,sqft,6801,18
 ips_flooring,IPS cement concrete flooring,flooring,m2,9954,18
 tile_wall,Ceramic wall tiles 300×600,flooring,sqft,6907,18
 tile_adhesive,Tile adhesive,flooring,kg,3214,18
@@ -150,6 +155,7 @@ int_wall_veneer,Wood veneer wall panelling,interiors,sqft,4412,18
 int_wall_marble,Marble / stone slab wall cladding,interiors,sqft,6802,18
 int_wall_cladding,Brick / stone tile wall cladding,interiors,sqft,6810,18
 int_wallpaper,Wallpaper,interiors,sqft,4814,18
+int_ceiling_wood,Wooden slats / beams on ceiling,interiors,sqft,4412,18
 int_texture_paint,Texture paint finish,interiors,sqft,3210,18
 int_wall_tile,Glazed wall tiles (metro),interiors,sqft,6907,18
 int_wall_light,Wall light,interiors,nos,9405,18

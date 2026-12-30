@@ -358,6 +358,16 @@ A builder on a rented machine, with the header `x-builder-key`: `POST /builder/c
 `GET /builder/{run}/film`, `POST /builder/{run}/beat`,
 `PUT /builder/{run}/files/{name}?at=&size=`, `POST /builder/{run}/end`.
 
+## Trends (trends service)
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/trends/pulse?days=7` or `30` | Counts per topic now and in the days before, weekly line, countries, newest articles (title, source, link), state of each magazine |
+| GET | `/trends/rooms?days=30` | The 18 sections of real photos with their number and a few covers |
+| GET | `/trends/looks` | Real photos, 40 a page: `room`, `also` (second room, such as the kitchen of a floor), `kind` (`kitchen/island`), `topic`, `country`, `colour` (one or more hex, comma), `q`, `source`, `like` (similar to this id), `ids`, `days`, `page`. With them the kinds, places, topics and countries left to choose from. Each photo names its source and links to its page |
+| GET | `/trends/looks/{id}/picture` | The photo itself, passed on so a design can be read from it; not stored |
+| POST | `/trends/refresh` | Read the magazines now; refused when the last round was under 15 minutes ago |
+
 ## Warnings added in December 2026
 
 `Issue.code` values the screens and the BOQ can show. None of them blocks a calculation.

@@ -21,6 +21,7 @@ x-service: &service
     WORKS_URL: http://works:8108
     DOCUMENTS_URL: http://documents:8110
     VISITS_URL: http://visits:8111
+    TRENDS_URL: http://trends:8112
 
 services:
   postgres:
@@ -93,8 +94,16 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       BUILDER_KEY: ${BUILDER_KEY:-}
     volumes: ["films:/app/data"]
+  trends:
+    <<: *service
+    build: { context: backend, args: { SERVICE: trends-service } }
+    environment:
+      <<: *env
+      PEXELS_API_KEY: ${PEXELS_API_KEY:-}
+    volumes: ["trends:/app/data"]
 
 volumes:
+  trends:
   db:
   files:
   films:

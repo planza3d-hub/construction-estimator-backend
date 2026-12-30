@@ -376,7 +376,7 @@ pub(crate) fn flooring(ctx: &Ctx, st: &Storey, acc: &mut Acc) {
     }
     for r in &m.rooms {
         let design = plan.designs.iter().find(|d| d.room_id == r.id);
-        if f.false_ceiling_rooms.contains(&r.kind) || design.is_some_and(|d| d.ceiling.style != "plain") {
+        if f.false_ceiling_rooms.contains(&r.kind) || design.is_some_and(|d| !matches!(d.ceiling.style.as_str(), "plain" | "beams")) {
             false_ceiling += r.area;
         }
         let dw = door_width(&r.opening_ids);

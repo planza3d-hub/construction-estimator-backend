@@ -38,10 +38,11 @@ enum Service {
     Planner,
     Documents,
     Visits,
+    Trends,
 }
 
 impl Service {
-    const ALL: [Service; 11] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner, Service::Documents, Service::Visits];
+    const ALL: [Service; 12] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner, Service::Documents, Service::Visits, Service::Trends];
 
     /// Name, environment variable with its URL, default URL.
     fn info(self) -> (&'static str, &'static str, &'static str) {
@@ -57,6 +58,7 @@ impl Service {
             Service::Planner => ("planner", "PLANNER_URL", "http://127.0.0.1:8109"),
             Service::Documents => ("documents", "DOCUMENTS_URL", "http://127.0.0.1:8110"),
             Service::Visits => ("visits", "VISITS_URL", "http://127.0.0.1:8111"),
+            Service::Trends => ("trends", "TRENDS_URL", "http://127.0.0.1:8112"),
         }
     }
 }
@@ -74,6 +76,7 @@ fn route(method: &Method, path: &str) -> Option<Service> {
         ["works" | "shared", ..] => Service::Works,
         ["docs" | "paper", ..] => Service::Documents,
         ["visits" | "tour" | "builder", ..] => Service::Visits,
+        ["trends", ..] => Service::Trends,
         ["projects", _, "estimates"] if method == Method::POST => Service::Estimation,
         ["estimates", "compare"] | ["estimates", _, "export.xlsx"] => Service::Estimation,
         ["locations" | "intake" | "norms" | "structure" | "estimate", ..] => Service::Estimation,
@@ -289,6 +292,7 @@ mod tests {
             (&g, "visits/1", Visits),
             (&g, "tour/key/files/1/part0.spz", Visits),
             (&p, "builder/claim", Visits),
+            (&g, "trends/pulse", Trends),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");
         }

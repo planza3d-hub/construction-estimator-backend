@@ -177,6 +177,11 @@ labeled_enum!(FlooringMaterial {
     KotaStone => "Kota stone 25 mm",
     Wooden => "Engineered wood",
     CementConcrete => "IPS / cement concrete floor",
+    Terrazzo => "Terrazzo tile 600×600",
+    PatternTile => "Patterned cement tile 200×200",
+    TerracottaTile => "Terracotta tile 300×300",
+    PaverBlock => "Interlocking paver block 60 mm",
+    CobbleStone => "Granite cobble stone 100×100",
 });
 
 labeled_enum!(InteriorPaint {

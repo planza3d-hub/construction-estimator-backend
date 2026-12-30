@@ -312,7 +312,7 @@ fn a_room_design_is_measured() {
         wall: finish("paint"),
         feature: FeatureWall { place: "tv".into(), style: "fluted".into(), material: "walnut".into(), color: "#808080".into(), centre: Some(finish("marble_white")), glow: true },
         floor: Some(finish("marble_beige")),
-        ceiling: DesignCeiling { style: "cove".into(), color: "#ffffff".into(), glow: true, spots: true },
+        ceiling: DesignCeiling { style: "cove".into(), color: "#ffffff".into(), glow: true, spots: true, finish: None },
         light: DesignLight { tone: "warm".into(), fixture: "chandelier".into(), level: String::new() },
         curtain: DesignCurtain { style: "layered".into(), color: "#ffffff".into() },
         ..Default::default()

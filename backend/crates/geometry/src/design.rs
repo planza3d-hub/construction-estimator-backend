@@ -31,13 +31,18 @@ pub struct FeatureWall {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DesignCeiling {
-    /// plain, cove, tray, round
+    /// plain, cove, tray, round, coffer (grid of beams), slats (wood between a
+    /// lower border), beams (wood below the slab), panel (one floating board),
+    /// lines (light lines in a flat board)
     pub style: String,
     pub color: String,
     #[serde(default)]
     pub glow: bool,
     #[serde(default)]
     pub spots: bool,
+    /// Wood of the slats or beams.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish: Option<DesignFinish>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

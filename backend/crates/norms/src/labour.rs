@@ -214,6 +214,7 @@ impl Default for LabourNorms {
             item("floor_large_slab", "Large-format slab tiles (handling + levelling)", &["floor-large_slab_tile-"], None, M2, &[(TILER, 0.25), (MAZDOOR, 0.25)], DAR_FLOOR),
             item("floor_wood", "Engineered wood flooring", &["floor-wooden-"], None, M2, &[(CARPENTER, 0.12), (MAZDOOR, 0.05)], "installer productivity (~8 m² per carpenter-day)"),
             item("floor_ips", "IPS / cement concrete flooring 50 mm", &["floor-cement_concrete-"], None, M2, &[(MASON, 0.10), (MAZDOOR, 0.20)], DAR_FLOOR),
+            item("floor_paver", "Paver blocks / cobble stones on a levelled bed", &["floor-paver_block-", "floor-cobble_stone-"], None, M2, &[(MASON, 0.10), (MAZDOOR, 0.20)], DAR_FLOOR),
             item("floor_tile", "Ceramic / vitrified tile flooring incl. skirting", &["floor-"], None, M2, &[(TILER, 0.20), (MAZDOOR, 0.20)], DAR_FLOOR),
             // ── waterproofing (catalogue rates are treated as material / system supply) ──
             item("waterproofing", "Waterproofing – surface prep + application", &["wp-"], None, M2, &[(WATERPROOFING, 0.05), (MAZDOOR, 0.05)], "applicator productivity (~20 m² per applicator-day)"),

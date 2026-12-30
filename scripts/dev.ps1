@@ -4,7 +4,7 @@
 param([switch]$NoBuild)
 $ErrorActionPreference = 'Stop'
 $backend = Join-Path $PSScriptRoot '..\backend' | Resolve-Path
-$services = 'projects-service', 'identity-service', 'pricing-service', 'cad-service', 'estimation-service', 'design-service', 'marketing-service', 'works-service', 'planner-service', 'documents-service', 'visits-service', 'visit-builder', 'gateway'
+$services = 'projects-service', 'identity-service', 'pricing-service', 'cad-service', 'estimation-service', 'design-service', 'marketing-service', 'works-service', 'planner-service', 'documents-service', 'visits-service', 'trends-service', 'visit-builder', 'gateway'
 Push-Location $backend
 $running = @()
 try {

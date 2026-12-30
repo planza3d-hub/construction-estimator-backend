@@ -1,0 +1,681 @@
+{
+  "room": {
+    "kitchen": [
+      "a photo of a modern kitchen with cabinets and a worktop",
+      "a modular kitchen interior",
+      "a kitchen island with stools"
+    ],
+    "tv": [
+      "a photo of a living room with a sofa",
+      "a living room with a television wall unit",
+      "a lounge interior with a fireplace"
+    ],
+    "bedroom": [
+      "a photo of a bedroom with a bed",
+      "a hotel style bedroom with a headboard"
+    ],
+    "wardrobe": [
+      "a photo of a wardrobe with closed shutters in a bedroom",
+      "a walk-in closet with hanging clothes",
+      "built-in wardrobes along a wall"
+    ],
+    "pooja": [
+      "a photo of a Hindu pooja room with a mandir and god idols",
+      "a home temple with carved wooden doors and brass bells",
+      "a marble mandir altar for prayer at home"
+    ],
+    "bath": [
+      "a photo of a bathroom with a wash basin",
+      "a shower with tiles",
+      "a bathtub in a bathroom"
+    ],
+    "dining": [
+      "a photo of a dining room with a dining table and chairs"
+    ],
+    "stairs": [
+      "a photo of a staircase inside a house",
+      "stairs with a railing"
+    ],
+    "door": [
+      "a photo of a front door of a house",
+      "a wooden main entrance door",
+      "an entrance hall with a console table"
+    ],
+    "balcony": [
+      "a photo of a balcony with seating and plants",
+      "a house terrace or patio with outdoor furniture",
+      "an inner courtyard of a house"
+    ],
+    "parking": [
+      "a car parked in the driveway of a house",
+      "a house garage with a garage door",
+      "a carport",
+      "a paved driveway"
+    ],
+    "utility": [
+      "a laundry room with a washing machine",
+      "a walk-in pantry room with many shelves",
+      "a mudroom with hooks and a bench"
+    ],
+    "kids": [
+      "a photo of a children's bedroom with toys",
+      "a bunk bed in a kids room",
+      "a baby nursery with a cot"
+    ],
+    "study": [
+      "a photo of a home office with a desk",
+      "a study room with bookshelves and a desk"
+    ],
+    "front": [
+      "a photo of the exterior of a modern house",
+      "the front elevation of a two storey house",
+      "a villa facade",
+      "an Indian bungalow seen from the street"
+    ]
+  },
+  "junk": {
+    "people": [
+      "a portrait of a person",
+      "people sitting and posing for a photo",
+      "a crowd of people at an event"
+    ],
+    "product": [
+      "a product photo of a single object on a plain background",
+      "a close-up of a lamp or vase",
+      "a piece of furniture on a white background",
+      "a close-up of a material sample"
+    ],
+    "food": [
+      "a plate of food",
+      "a cooking pot"
+    ],
+    "art": [
+      "a painting or artwork",
+      "a book page or magazine cover",
+      "text and graphics",
+      "a collage of several photos",
+      "an architectural drawing or floor plan", "a line drawing of a building elevation", "a computer screenshot or an advertisement"
+    ],
+    "work": [
+      "a construction site with unfinished walls",
+      "an old dirty messy room before renovation",
+      "people renovating a room with tools"
+    ],
+    "public": [
+      "a restaurant interior",
+      "an office interior with many desks",
+      "a shop interior with products on shelves",
+      "a museum or public building",
+      "a large office tower or apartment block",
+      "a church or a public temple building",
+      "a warehouse or a barn in a field",
+      "an auditorium or airport hall"
+    ],
+    "nature": [
+      "a landscape with mountains and trees",
+      "an aerial view of a city",
+      "a garden with flowers",
+      "an animal"
+    ],
+    "detail": [
+      "a close-up of a door handle or tap",
+      "a close-up of hands",
+      "a close-up of an open drawer or a cabinet corner",
+      "a close-up of a table with flowers and plates",
+      "folded towels and bottles on a shelf"
+    ]
+  },
+  "good": {
+    "": [
+      "a stunning luxurious interior in an architecture magazine",
+      "a beautiful high-end designer home, professional photography, warm light",
+      "an elegant award-winning house"
+    ]
+  },
+  "bad": {
+    "": [
+      "a cluttered messy room",
+      "a dated ugly old room before renovation",
+      "a dark blurry amateur snapshot",
+      "a cheap plain empty room"
+    ]
+  },
+  "part": {
+    "floor": [
+      "a room with a patterned tile floor",
+      "a wide view of a polished marble floor in a hall",
+      "a herringbone wooden floor in a room",
+      "a black and white checkerboard floor",
+      "a terrazzo floor in a room",
+      "the floor of an empty room with wooden planks",
+      "a living room with large shiny floor tiles",
+      "a terracotta tile floor"
+    ],
+    "ceiling": [
+      "a room with a false ceiling with hidden cove lighting",
+      "looking up at a wooden slatted ceiling in a room",
+      "a coffered ceiling with mouldings",
+      "a room with exposed wooden ceiling beams",
+      "a decorative ceiling above a living room",
+      "a vaulted ceiling"
+    ],
+    "paint": [
+      "a room with walls painted in a bold colour",
+      "a room with green painted walls",
+      "a room with terracotta or pink painted walls",
+      "a room with dark blue painted walls",
+      "a room with yellow walls"
+    ],
+    "collage": [
+      "two photos stacked, before and after",
+      "a collage of two different photos"
+    ]
+  },
+  "plain": {
+    "floor": [
+      "a room with a plain carpet",
+      "a room where the floor cannot be seen",
+      "a marble kitchen worktop",
+      "a bathroom with tiled walls",
+      "a close-up of a marble slab",
+      "a room with patterned wallpaper",
+      "stairs",
+      "a rug in a living room"
+    ],
+    "ceiling": [
+      "a room with a plain white ceiling",
+      "a room where the ceiling cannot be seen",
+      "a wooden staircase",
+      "wooden cabinets and wardrobes",
+      "a wooden wall panel",
+      "a dark room"
+    ],
+    "paint": [
+      "a room with white walls",
+      "a room with beige walls",
+      "a room with wooden walls",
+      "a room with stone walls",
+      "a bathroom with coloured tiles",
+      "a kitchen with painted cabinets",
+      "colourful furniture in a white room"
+    ],
+    "collage": [
+      "one single photo of a room",
+      "one single photo of a house"
+    ]
+  },
+  "style": {
+    "japandi": [
+      "a Japandi interior with pale wood and low furniture",
+      "a wabi-sabi interior"
+    ],
+    "minimal": [
+      "a minimalist white interior with very few things"
+    ],
+    "maximal": [
+      "a maximalist interior full of colour and pattern",
+      "a room with bold patterned wallpaper"
+    ],
+    "midcentury": [
+      "a mid-century modern interior with walnut furniture"
+    ],
+    "classic": [
+      "a classic interior with wall mouldings and chandelier",
+      "a neoclassical luxury interior",
+      "a traditional English interior with panelling"
+    ],
+    "tropical": [
+      "a tropical modern house with palms and an open verandah"
+    ],
+    "industrial": [
+      "an industrial loft with exposed brick and black metal"
+    ],
+    "brutalist": [
+      "a brutalist raw concrete interior or house"
+    ],
+    "": [
+      "a contemporary interior",
+      "a modern house",
+      "a photo of a room",
+      "a cosy home"
+    ]
+  },
+  "material": {
+    "walnut": [
+      "dark walnut wood cabinets and panels"
+    ],
+    "oak": [
+      "light oak wood furniture and cabinets"
+    ],
+    "teak": [
+      "carved reddish teak wood"
+    ],
+    "marble": [
+      "white marble slabs with grey veins",
+      "black marble with white veins"
+    ],
+    "travertine": [
+      "beige travertine stone"
+    ],
+    "stone": [
+      "a rough natural stone wall"
+    ],
+    "brass": [
+      "polished brass details and gold metal"
+    ],
+    "brick": [
+      "an exposed red brick wall"
+    ],
+    "concrete": [
+      "raw grey concrete walls"
+    ],
+    "limewash": [
+      "textured limewash plaster walls"
+    ],
+    "tile": [
+      "small glazed ceramic wall tiles"
+    ],
+    "terrazzo": [
+      "speckled terrazzo"
+    ],
+    "cane": [
+      "woven cane and rattan furniture"
+    ],
+    "boucle": [
+      "a white boucle armchair"
+    ],
+    "velvet": [
+      "a velvet sofa"
+    ],
+    "": [
+      "plain white painted surfaces",
+      "a photo of a room",
+      "a photo of a house",
+      "white cabinets",
+      "glass and metal"
+    ]
+  },
+  "element": {
+    "curves": [
+      "an interior with curved walls and arches"
+    ],
+    "fluted": [
+      "fluted wood panels with vertical slats"
+    ],
+    "island": [
+      "a large kitchen island with stools"
+    ],
+    "glow": [
+      "hidden warm LED cove lighting in a room at night"
+    ],
+    "panel": [
+      "walls covered in wood panelling"
+    ],
+    "plants": [
+      "a room full of green indoor plants"
+    ],
+    "": [
+      "a plain room",
+      "a photo of a room",
+      "a photo of a house",
+      "a simple interior"
+    ]
+  },
+  "kitchen": {
+    "island": [
+      "a kitchen island with stools",
+      "a big kitchen island in the middle of a kitchen"
+    ],
+    "l-shape": [
+      "an L-shaped kitchen along two walls"
+    ],
+    "straight": [
+      "a straight single wall kitchen"
+    ],
+    "galley": [
+      "a narrow galley kitchen with cabinets on both sides"
+    ],
+    "handleless": [
+      "a sleek handleless Italian kitchen with flat glossy or matte fronts"
+    ],
+    "shaker": [
+      "a shaker kitchen with framed cabinet doors"
+    ],
+    "wood": [
+      "a kitchen with natural wood cabinet fronts"
+    ],
+    "colour": [
+      "a kitchen with green, blue or red painted cabinets"
+    ],
+    "dark": [
+      "a black or very dark moody kitchen"
+    ],
+    "open-shelves": [
+      "a kitchen with open wooden shelves instead of wall cabinets"
+    ]
+  },
+  "tv": {
+    "tv-wall": [
+      "a television mounted on a designed wall panel with a low cabinet"
+    ],
+    "fireplace": [
+      "a living room with a fireplace"
+    ],
+    "bookcase": [
+      "a living room with a large built-in bookcase"
+    ],
+    "sofa": [
+      "a living room with a big comfortable sofa and coffee table"
+    ],
+    "double-height": [
+      "a double height living room with tall windows"
+    ]
+  },
+  "wardrobe": {
+    "walk-in": [
+      "a walk-in closet dressing room"
+    ],
+    "sliding": [
+      "a wardrobe with sliding doors"
+    ],
+    "hinged": [
+      "a wardrobe with hinged shutters and handles"
+    ],
+    "glass": [
+      "a wardrobe with glass doors and lights inside"
+    ],
+    "open": [
+      "an open wardrobe with a clothes rail and shelves"
+    ],
+    "dresser": [
+      "a dressing table with a mirror"
+    ]
+  },
+  "pooja": {
+    "marble": [
+      "a white marble mandir"
+    ],
+    "wood": [
+      "a carved wooden mandir"
+    ],
+    "backlit": [
+      "a pooja room with a backlit panel behind the idol"
+    ],
+    "doors": [
+      "pooja room double doors with bells and glass or jaali"
+    ],
+    "wall": [
+      "a small wall mounted pooja shelf"
+    ]
+  },
+  "bath": {
+    "shower": [
+      "a walk-in glass shower"
+    ],
+    "tub": [
+      "a freestanding bathtub"
+    ],
+    "vanity": [
+      "a bathroom vanity with a mirror and basin"
+    ],
+    "marble-bath": [
+      "a bathroom covered in marble"
+    ],
+    "colour-tile": [
+      "a bathroom with coloured patterned tiles"
+    ],
+    "powder": [
+      "a small powder room with wallpaper"
+    ]
+  },
+  "bedroom": {
+    "headboard": [
+      "a bedroom with an upholstered headboard wall panel"
+    ],
+    "four-poster": [
+      "a four poster canopy bed"
+    ],
+    "wood-bed": [
+      "a bedroom with wooden wall panelling behind the bed"
+    ],
+    "platform": [
+      "a low platform bed in a minimal bedroom"
+    ],
+    "patterned": [
+      "a bedroom with patterned wallpaper"
+    ]
+  },
+  "dining": {
+    "round": [
+      "a round dining table"
+    ],
+    "long": [
+      "a long rectangular dining table with many chairs"
+    ],
+    "nook": [
+      "a built-in banquette breakfast nook"
+    ],
+    "stone-top": [
+      "a dining table with a marble or stone top"
+    ]
+  },
+  "stairs": {
+    "floating": [
+      "floating stairs with open wooden treads",
+      "cantilevered steps without risers"
+    ],
+    "spiral": [
+      "a spiral or curved staircase"
+    ],
+    "glass-rail": [
+      "a staircase with a glass railing"
+    ],
+    "metal-rail": [
+      "a staircase with a black metal railing"
+    ],
+    "wood-stairs": [
+      "a solid wooden staircase"
+    ],
+    "storage": [
+      "a staircase with storage or shelves underneath"
+    ]
+  },
+  "door": {
+    "wood-door": [
+      "a solid wooden front door"
+    ],
+    "carved": [
+      "a carved traditional double door"
+    ],
+    "glass-door": [
+      "a glass entrance door with a metal frame"
+    ],
+    "colour-door": [
+      "a front door painted in a bright colour"
+    ],
+    "foyer": [
+      "an entrance hall foyer with a console table and mirror"
+    ]
+  },
+  "balcony": {
+    "balcony": [
+      "a small apartment balcony with seating and plants"
+    ],
+    "patio": [
+      "a patio with an outdoor sofa and dining table"
+    ],
+    "courtyard": [
+      "an inner courtyard with a tree"
+    ],
+    "roof": [
+      "a roof terrace garden"
+    ],
+    "pool": [
+      "a house terrace with a swimming pool"
+    ],
+    "pergola": [
+      "a pergola over an outdoor seating area"
+    ]
+  },
+  "parking": {
+    "garage": [
+      "a closed garage door of a house"
+    ],
+    "carport": [
+      "a car under a carport"
+    ],
+    "paving": [
+      "a driveway with stone pavers"
+    ],
+    "garage-inside": [
+      "the inside of a garage with storage"
+    ]
+  },
+  "utility": {
+    "laundry": [
+      "a laundry room with a washing machine and dryer"
+    ],
+    "pantry": [
+      "a pantry with shelves"
+    ],
+    "mudroom": [
+      "a mudroom with a bench and coat hooks"
+    ]
+  },
+  "kids": {
+    "bunk": [
+      "a bunk bed in a children's room"
+    ],
+    "nursery": [
+      "a baby nursery with a cot"
+    ],
+    "play": [
+      "a playroom with toys and shelves"
+    ],
+    "single": [
+      "a child's bedroom with a single bed"
+    ]
+  },
+  "study": {
+    "desk": [
+      "a home office with a desk by the window"
+    ],
+    "library": [
+      "a home library with bookshelves"
+    ],
+    "built-in": [
+      "a small built-in desk in a niche or cupboard"
+    ]
+  },
+  "front": {
+    "flat-roof": [
+      "a modern cube house with a flat roof and large windows"
+    ],
+    "stone-front": [
+      "a house front clad in natural stone"
+    ],
+    "wood-front": [
+      "a house front clad in timber"
+    ],
+    "brick-front": [
+      "a red brick house front"
+    ],
+    "concrete-front": [
+      "an exposed concrete house front"
+    ],
+    "white-front": [
+      "a white plastered villa front"
+    ],
+    "screen": [
+      "a house facade with a perforated brick jaali screen",
+      "a building front with vertical louvres"
+    ],
+    "sloped": [
+      "a house with a pitched sloping roof"
+    ],
+    "night": [
+      "a house exterior at dusk with lights on"
+    ],
+    "tropical-front": [
+      "a tropical house front with many plants on balconies"
+    ]
+  },
+  "floor": {
+    "marble-floor": [
+      "a polished marble floor"
+    ],
+    "wood-floor": [
+      "a wooden plank floor"
+    ],
+    "herringbone": [
+      "a herringbone or chevron parquet floor"
+    ],
+    "checker": [
+      "a black and white checkerboard floor"
+    ],
+    "pattern-tile": [
+      "a floor of patterned cement tiles"
+    ],
+    "terrazzo-floor": [
+      "a terrazzo floor"
+    ],
+    "terracotta-floor": [
+      "a terracotta tile floor"
+    ],
+    "concrete-floor": [
+      "a smooth concrete floor"
+    ],
+    "stone-floor": [
+      "a floor of large stone slabs"
+    ]
+  },
+  "ceiling": {
+    "cove": [
+      "a false ceiling with hidden cove lighting"
+    ],
+    "wood-ceiling": [
+      "a ceiling covered in wood slats"
+    ],
+    "beams": [
+      "a ceiling with exposed wooden beams"
+    ],
+    "coffered": [
+      "a coffered ceiling with mouldings"
+    ],
+    "vault": [
+      "a vaulted or curved ceiling"
+    ],
+    "colour-ceiling": [
+      "a ceiling painted in a colour or wallpaper"
+    ]
+  },
+  "paint": {
+    "green": [
+      "a room with green walls"
+    ],
+    "blue-walls": [
+      "a room with blue walls"
+    ],
+    "earth": [
+      "a room with terracotta or brown walls"
+    ],
+    "pink": [
+      "a room with pink walls"
+    ],
+    "yellow": [
+      "a room with yellow walls"
+    ],
+    "red": [
+      "a room with dark red or burgundy walls"
+    ],
+    "dark-walls": [
+      "a room with black or charcoal walls"
+    ],
+    "mural": [
+      "a room with a painted mural or patterned wallpaper"
+    ],
+    "texture": [
+      "a room with textured limewash walls"
+    ]
+  }
+}

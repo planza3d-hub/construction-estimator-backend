@@ -374,6 +374,12 @@ impl Default for NormsBook {
             (FlooringMaterial::Marble, floor("marble", None, Bedding::Mortar { thickness_mm: 20.0, ratio: 4.0 }, 3.3, 0.0, 10.0)),
             (FlooringMaterial::KotaStone, floor("kota_stone", None, Bedding::Mortar { thickness_mm: 25.0, ratio: 4.0 }, 3.3, 0.0, 8.0)),
             (FlooringMaterial::Wooden, floor("wooden_flooring", None, Bedding::None, 0.0, 0.0, 7.0)),
+            (FlooringMaterial::Terrazzo, floor("terrazzo_tile", Some([600.0, 600.0]), Bedding::Mortar { thickness_mm: 20.0, ratio: 4.0 }, 3.3, 0.2, 7.0)),
+            (FlooringMaterial::PatternTile, floor("tile_patterned", Some([200.0, 200.0]), Bedding::Mortar { thickness_mm: 25.0, ratio: 4.0 }, 3.3, 0.3, 8.0)),
+            (FlooringMaterial::TerracottaTile, floor("tile_terracotta", Some([300.0, 300.0]), Bedding::Mortar { thickness_mm: 20.0, ratio: 4.0 }, 3.3, 0.35, 8.0)),
+            // dry on a sand bed, joints brushed with sand
+            (FlooringMaterial::PaverBlock, floor("paver_block", Some([200.0, 100.0]), Bedding::None, 0.0, 0.0, 5.0)),
+            (FlooringMaterial::CobbleStone, floor("cobble_stone", Some([100.0, 100.0]), Bedding::Mortar { thickness_mm: 40.0, ratio: 6.0 }, 0.0, 0.0, 5.0)),
             (FlooringMaterial::CementConcrete, floor("ips_flooring", None, Bedding::Concrete { thickness_mm: 50.0, grade: M15 }, 0.0, 0.0, 0.0)),
         ]);
 

@@ -25,11 +25,11 @@ macro_rules! words {
 }
 
 words!(WallMaterial { Paint, TexturePaint, Wallpaper, StoneSheet, Grasscloth, Walnut, Oak, Teak, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Brick, Stone, Linen, Tile });
-words!(FloorMaterial { MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Granite, Vitrified, Planks, Herringbone });
+words!(FloorMaterial { MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Granite, Vitrified, Planks, Herringbone, Terrazzo, Checker, PatternTile, Terracotta, Kota, Microcement, Hexagon, MatteTile, Pavers, Cobble, GrassPavers });
 words!(FurnitureMaterial { Linen, Weave, Boucle, Velvet, Leather, Walnut, Oak, Teak, Paint, MarbleWhite, MarbleBeige, MarbleBlack, Travertine, Metal, Rug });
 words!(FeaturePlace { None, Tv, Sofa, Bed });
 words!(FeatureStyle { Plain, Panels, Fluted, Moulding, Mural, Arch });
-words!(CeilingStyle { Plain, Cove, Tray, Round });
+words!(CeilingStyle { Plain, Cove, Tray, Round, Coffer, Slats, Beams, Panel, Lines });
 words!(Tone { Warm, Neutral, Cool });
 words!(Fixture { None, Pendant, Chandelier, Globes });
 words!(CurtainStyle { None, Sheer, Drapes, Layered, Blinds, Slats });
@@ -415,7 +415,7 @@ impl Reading {
             wall: finish(self.wall_material.word(), &self.wall_color),
             feature: self.feature.into_wall(),
             floor: Some(finish(self.floor.material.word(), &self.floor.color)),
-            ceiling: g::DesignCeiling { style: self.ceiling_style.word(), color: colour(&self.ceiling_color), glow: self.ceiling_glow, spots: self.ceiling_spots },
+            ceiling: g::DesignCeiling { style: self.ceiling_style.word(), color: colour(&self.ceiling_color), glow: self.ceiling_glow, spots: self.ceiling_spots, finish: None },
             light: g::DesignLight { tone: self.light_tone.word(), fixture: self.light_fixture.word(), level: self.light_level.word() },
             curtain: g::DesignCurtain { style: self.curtain_style.word(), color: colour(&self.curtain_color) },
             accent: colour(&self.accent_color),
@@ -506,7 +506,7 @@ impl Patch {
             d.floor = Some(finish(f.material.word(), &f.color));
         }
         if let Some(c) = self.ceiling.first() {
-            d.ceiling = g::DesignCeiling { style: c.style.word(), color: colour(&c.color), glow: c.glow, spots: c.spots };
+            d.ceiling = g::DesignCeiling { style: c.style.word(), color: colour(&c.color), glow: c.glow, spots: c.spots, finish: d.ceiling.finish.take() };
         }
         if let Some(l) = self.light.first() {
             d.light = g::DesignLight { tone: l.tone.word(), fixture: l.fixture.word(), level: l.level.word() };

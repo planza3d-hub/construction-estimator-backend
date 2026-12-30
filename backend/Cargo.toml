@@ -33,6 +33,7 @@ members = [
     "services/documents-service",
     "services/visits-service",
     "services/visit-builder",
+    "services/trends-service",
 ]
 
 [workspace.package]

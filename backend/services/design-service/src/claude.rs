@@ -27,10 +27,11 @@ of it. `style` fluted = narrow vertical ribs or slats, panels = wide boards with
 on the wall, mural = a painted wallpaper of palms in a wood frame, arch = a shallow niche with large rounded upper corners, its back in another material, plain = the material as one surface. `centre` is a slab of another material in the middle of that wall. \
 When no wall is special, use place none and repeat the ordinary wall finish.
 - ceiling: cove = a lower border around the room with an open slot, usually with hidden light; tray = a lower border \
-with a closed edge; round = a lower border with rounded inner corners and thin light lines; plain = flat.
+with a closed edge; round = a lower border with rounded inner corners and thin light lines; \
+coffer = a grid of beams in the ceiling colour; slats = wooden slats inside a lower border; beams = wooden beams below a flat ceiling; panel = one floating board with light around its edge; lines = a flat board with long light lines; plain = flat.
 - light_fixture: pendant = one hanging lamp, chandelier = arms or crystals, globes = several glass balls on cords at \
 different heights.
-- stone_sheet is a cloudy, glossy stone-look sheet or laminate without veins; marble has veins. Floor vitrified = plain glossy tiles without veins.
+- stone_sheet is a cloudy, glossy stone-look sheet or laminate without veins; marble has veins. Floor vitrified = plain glossy tiles without veins; checker = chequerboard of white marble and the given colour; pattern_tile = printed cement tiles (Athangudi, encaustic); kota = grey-green Kota stone; matte_tile = plain anti-skid tiles; pavers, cobble and grass_pavers only outdoors and for parking.
 - furniture: only pieces you can see. Give each kind of piece once, with its count.
   styles of sofas and armchairs: modern (straight, slim), soft (thick and rounded), classic (rolled arms, turned legs)
   coffee-table: rectangle or round; tv-unit: floating (wall-hung), standing, capsule (long and low with half-round ends on short legs), or wall (a whole wall of ribs, marble and lit shelves around the television; then feature place is none); rug: plain or border

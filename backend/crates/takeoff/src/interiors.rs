@@ -17,7 +17,15 @@ use crate::{Acc, BoqItem, Ctx, WorkHead};
 /// Floor of a design in the terms of the flooring norms.
 pub(crate) fn flooring(material: &str) -> Option<FlooringMaterial> {
     Some(match material {
-        "marble_white" | "marble_beige" | "marble_black" | "travertine" => FlooringMaterial::Marble,
+        "marble_white" | "marble_beige" | "marble_black" | "travertine" | "checker" => FlooringMaterial::Marble,
+        "terrazzo" => FlooringMaterial::Terrazzo,
+        "pattern_tile" => FlooringMaterial::PatternTile,
+        "terracotta" => FlooringMaterial::TerracottaTile,
+        "kota" => FlooringMaterial::KotaStone,
+        "microcement" => FlooringMaterial::CementConcrete,
+        "hexagon" | "matte_tile" => FlooringMaterial::AntiSkidTile,
+        "pavers" | "grass_pavers" => FlooringMaterial::PaverBlock,
+        "cobble" => FlooringMaterial::CobbleStone,
         "granite" => FlooringMaterial::Granite,
         "vitrified" => FlooringMaterial::Vitrified800,
         "planks" | "herringbone" => FlooringMaterial::Wooden,
@@ -44,7 +52,7 @@ fn wall_code(material: &str, style: &str) -> Option<&'static str> {
     })
 }
 
-const DESCRIPTIONS: [(&str, &str, Unit); 24] = [
+const DESCRIPTIONS: [(&str, &str, Unit); 25] = [
     ("int_wall_veneer", "Wood veneer wall panelling", Unit::M2),
     ("int_wall_marble", "Marble / stone slab on wall", Unit::M2),
     ("int_wall_cladding", "Brick / stone wall cladding", Unit::M2),
@@ -55,6 +63,7 @@ const DESCRIPTIONS: [(&str, &str, Unit); 24] = [
     ("int_wall_fabric", "Fabric wall panels", Unit::M2),
     ("int_wall_tile", "Glazed wall tiles", Unit::M2),
     ("int_wall_moulding", "Wall mouldings / wainscot", Unit::M2),
+    ("int_ceiling_wood", "Wooden slats / beams on ceiling", Unit::M2),
     ("int_cove_light", "Hidden LED strip light", Unit::M),
     ("int_spot_light", "LED ceiling spotlights", Unit::Nos),
     ("int_pendant", "Pendant light", Unit::Nos),
@@ -296,7 +305,19 @@ fn measure(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], d: &RoomDes
         add("int_cove_light", o.width * rows);
     }
     let around: f64 = edges.iter().map(|e| e.len).sum();
-    if d.ceiling.glow && d.ceiling.style != "plain" {
+    // same border and spacing as `ceilingPlan` in the web app
+    let area = room.area();
+    match d.ceiling.style.as_str() {
+        "slats" => add("int_ceiling_wood", (area - around * 0.55 + 4.0 * 0.55 * 0.55).max(0.0)),
+        // two sides and the underside of a beam every 0.9 m
+        "beams" => add("int_ceiling_wood", area / 0.9 * 0.44),
+        "lines" => {
+            let (a, b) = room.polygon.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(a, b), p| ((a.0.min(p.x), a.1.min(p.y)), (b.0.max(p.x), b.1.max(p.y))));
+            add("int_cove_light", 1.8 * (b.0 - a.0).max(b.1 - a.1));
+        }
+        _ => {}
+    }
+    if d.ceiling.glow && !matches!(d.ceiling.style.as_str(), "plain" | "beams" | "lines") {
         add("int_cove_light", (around - 8.0 * 0.55).max(0.0));
     }
     let round = d.ceiling.style == "round";
@@ -306,7 +327,7 @@ fn measure(ctx: &Ctx, plan: &FloorPlan, room: &Room, ids: &[String], d: &RoomDes
         add("int_spot_light", edges.len() as f64);
     }
     if d.ceiling.spots && !round {
-        let inset = if d.ceiling.style == "plain" { 0.55 } else { 0.275 };
+        let inset = if matches!(d.ceiling.style.as_str(), "plain" | "beams" | "lines") { 0.55 } else { 0.275 };
         add("int_spot_light", edges.iter().filter(|e| e.len > 2.0 * inset).map(|e| ((e.len - 2.0 * inset) / 1.15).round().max(1.0)).sum());
     }
     let fitted = d.kitchen.as_ref().filter(|_| fitted_kitchen(ctx, plan, &room.id));
@@ -368,5 +389,22 @@ pub(crate) fn per_storey(ctx: &Ctx, st: &Storey, acc: &mut Acc) {
                 .with(vec![ctx.mq(code, *q, unit)])
                 .plan(&plan.id),
         );
+    }
+}
+
+#[cfg(test)]
+mod floor_words {
+    /// Every floor of the web app is measured and priced as some flooring.
+    #[test]
+    fn every_floor_has_a_norm() {
+        let ts = include_str!("../../../../frontend/src/lib/design/room-design.ts");
+        let from = &ts[ts.find("export const FLOOR_MATERIALS").unwrap()..];
+        let names: Vec<&str> = from[..from.find("\n};").unwrap()].lines().skip(1).map(|l| l.trim().split(':').next().unwrap()).collect();
+        assert!(names.len() > 15);
+        let norms = norms::NormsBook::default();
+        for n in names {
+            let f = super::flooring(n).unwrap_or_else(|| panic!("{n} is not measured"));
+            assert!(norms.flooring.contains_key(&f), "{n} has no norm");
+        }
     }
 }

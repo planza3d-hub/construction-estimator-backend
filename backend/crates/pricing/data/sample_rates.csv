@@ -55,6 +55,11 @@ granite,sqft,140
 marble,sqft,220
 kota_stone,sqft,70
 wooden_flooring,sqft,250
+terrazzo_tile,sqft,120
+tile_patterned,sqft,110
+tile_terracotta,sqft,65
+paver_block,sqft,55
+cobble_stone,sqft,95
 ips_flooring,m2,650
 tile_wall,sqft,45
 tile_adhesive,kg,16
@@ -170,6 +175,7 @@ int_wall_veneer,sqft,450
 int_wall_marble,sqft,550
 int_wall_cladding,sqft,180
 int_wallpaper,sqft,70
+int_ceiling_wood,sqft,380
 int_texture_paint,sqft,60
 int_wall_tile,sqft,160
 int_wall_light,nos,3500

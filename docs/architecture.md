@@ -15,9 +15,10 @@ changing the frontend.
                            ├─ works       :8108 ── wrk_* tables
                            ├─ planner     :8109    (stores nothing) ── Claude API
                            ├─ documents   :8110 ── doc_* tables ── Claude API
-                           └─ visits      :8111 ── vst_* tables, films and 3D homes ── Claude API
-                                   ↑ asks for work
-                              visit-builder (no port, wants a graphics card) ── ffmpeg, COLMAP, Brush
+                           ├─ visits      :8111 ── vst_* tables, films and 3D homes ── Claude API
+                           │       ↑ asks for work
+                           │  visit-builder (no port, wants a graphics card) ── ffmpeg, COLMAP, Brush
+                           └─ trends      :8112 ── two files ── 13 design magazines, Pexels
 ```
 
 | Service | Does | Calls |
@@ -34,6 +35,7 @@ changing the frontend.
 | `planner-service` | Plan maker: suggests complete house plans for a plot and a wish list, and changes them on request | Claude API (only for wishes written in words) |
 | `documents-service` | Quotations, orders, agreements, bills and letters: papers with versions, numbers, approval, signatures and the link for the other side, letterhead, own templates and clauses, writing and checking with AI | Claude API (only for the assistant) |
 | `visits-service` | Property visits: the company's films, the finished 3D homes, rooms and labels, the links for customers, questions, visits together | marketing (a lead), Claude API (only to name the rooms) |
+| `trends-service` | Reads the public news feeds of design magazines every 6 hours, measures which colours, materials, rooms and countries they write about, collects links to photos of real homes and sorts them by what they show | the magazines, Pexels (only with `PEXELS_API_KEY`) |
 | `visit-builder` | Turns a film into a 3D home, one after the other. Listens to nobody: it asks visits for work | visits |
 
 ## Rules
@@ -142,6 +144,36 @@ A handler starts with `u.require(Do::…)?`; the web app keeps a copy
   only files marked as shown.
 - A project with money entered cannot be deleted.
 - `lists.json` holds the ready checklists.
+
+## Trends
+
+- **What is measured:** titles and summaries in the magazines' own public feeds
+  (`services/trends-service/src/feeds.rs`), counted per topic (`topics.rs`)
+  against the days before. Their pictures are not copied: an article is shown as
+  a headline with its source and a link.
+- **The designs are ours:** each is an ordinary `RoomDesign` or front look in
+  `frontend/src/lib/trends/designs.ts`, so it can be put into any plan, copied
+  exactly (`useExactCopy`) or listed as a build sheet. Heat is worked out in the
+  browser (`heat.ts`) from the counts of the topics a design is tagged with.
+- **Floors, ceilings and paints** (`part`) change only that part of a room.
+- **Real photos** come from the feeds of about 30 magazines (`collect.rs`), read
+  once a day, one request at a time per site, only where `robots.txt` allows it
+  (`robots.rs`). A photo is never copied: its address, page, caption and colours
+  are kept in `wall.json`, and the browser loads it from its own site with the
+  source beside it. A vision model (OpenAI CLIP, MIT; 345 MB, fetched once into
+  `STORAGE_DIR/trends`, loaded only while collecting) decides which room it
+  shows, drops portraits, products and building sites, and finds similar ones
+  (`eye.rs`). What it looks for is in `words.json`; run `tools/words.py` and `tools/fit.py` after a
+  change. `TRENDS_VISION=off` sorts by captions instead.
+- **From photo to property**: the nearest of our own designs is built in the
+  colours of the photo (`frontend/src/lib/trends/looks.ts`); with a Claude key
+  the photo is also attached in the studio.
+- **Pictures of our designs** in `frontend/public/trends` are made with the app's own Real photo.
+  A new design needs `<id>-640.webp`, `-1280` and `-1920`.
+- **No prices** are shown there on purpose: they depend on the place and the maker.
+- A new floor needs a line in the enum `FlooringMaterial`, `norms`,
+  `pricing/data`, `takeoff/src/finishes.rs`, `design-service/src/words.rs` and
+  `plan3d/floor-patterns.ts`; tests fail when one is missing.
 
 ## Room designs
 

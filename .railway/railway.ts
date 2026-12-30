@@ -1,4 +1,4 @@
-// The whole hosted project in one file: database, 12 services and the web app.
+// The whole hosted project in one file: database, 13 services and the web app.
 // Preview with `railway config plan`, create or update with `railway config apply`.
 // Step by step: docs/deploy-railway.md
 //
@@ -32,6 +32,7 @@ export default defineRailway(() => {
     WORKS_URL: address("works", 8108),
     DOCUMENTS_URL: address("documents", 8110),
     VISITS_URL: address("visits", 8111),
+    TRENDS_URL: address("trends", 8112),
   };
   const common = {
     replicas: { [REGION]: 1 },
@@ -157,6 +158,13 @@ export default defineRailway(() => {
       BUILDER_KEY: { generator: "${{secret(64)}}" },
     },
   });
+  // Keeps one small file; without a disk it is read again after a new release.
+  const trends = service("trends", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: inner("trends-service", 8112, "TRENDS_PORT"),
+  });
   const works = service("works", {
     ...code(),
     ...common,
@@ -179,7 +187,7 @@ export default defineRailway(() => {
 
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
-    variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY", "documents/ANTHROPIC_API_KEY", "visits/ANTHROPIC_API_KEY"] },
-    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner, documents, visits]), group("Data", [db, files, films])],
+    variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY", "documents/ANTHROPIC_API_KEY", "visits/ANTHROPIC_API_KEY", "trends/PEXELS_API_KEY"] },
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner, documents, visits, trends]), group("Data", [db, files, films])],
   });
 });
