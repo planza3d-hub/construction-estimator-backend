@@ -8,7 +8,9 @@ members = [
     "crates/norms",
     "crates/rules",
     "crates/takeoff",
+    "crates/structural",
     "crates/planner",
+    "crates/permit",
     "crates/pricing",
     "crates/estimation",
     "crates/cad-parser",
@@ -34,6 +36,9 @@ members = [
     "services/visits-service",
     "services/visit-builder",
     "services/trends-service",
+    "services/support-service",
+    "services/structure-service",
+    "services/permit-service",
 ]
 
 [workspace.package]
@@ -51,7 +56,9 @@ geometry   = { path = "crates/geometry" }
 cad-parser = { path = "crates/cad-parser" }
 rules      = { path = "crates/rules" }
 takeoff    = { path = "crates/takeoff" }
+structural = { path = "crates/structural" }
 planner    = { path = "crates/planner" }
+permit     = { path = "crates/permit" }
 pricing    = { path = "crates/pricing" }
 estimation = { path = "crates/estimation" }
 reporting  = { path = "crates/reporting" }
@@ -94,6 +101,10 @@ opt-level = 2
 opt-level = 2
 
 [profile.dev.package.geometry]
+opt-level = 2
+
+# it solves a building frame several times per design
+[profile.dev.package.structural]
 opt-level = 2
 
 # the plan maker tries thousands of arrangements

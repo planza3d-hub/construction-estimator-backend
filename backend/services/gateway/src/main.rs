@@ -39,10 +39,13 @@ enum Service {
     Documents,
     Visits,
     Trends,
+    Support,
+    Structure,
+    Permit,
 }
 
 impl Service {
-    const ALL: [Service; 12] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner, Service::Documents, Service::Visits, Service::Trends];
+    const ALL: [Service; 15] = [Service::Identity, Service::Projects, Service::Cad, Service::Pricing, Service::Estimation, Service::Design, Service::Marketing, Service::Works, Service::Planner, Service::Documents, Service::Visits, Service::Trends, Service::Support, Service::Structure, Service::Permit];
 
     /// Name, environment variable with its URL, default URL.
     fn info(self) -> (&'static str, &'static str, &'static str) {
@@ -59,6 +62,9 @@ impl Service {
             Service::Documents => ("documents", "DOCUMENTS_URL", "http://127.0.0.1:8110"),
             Service::Visits => ("visits", "VISITS_URL", "http://127.0.0.1:8111"),
             Service::Trends => ("trends", "TRENDS_URL", "http://127.0.0.1:8112"),
+            Service::Support => ("support", "SUPPORT_URL", "http://127.0.0.1:8113"),
+            Service::Structure => ("structure", "STRUCTURE_URL", "http://127.0.0.1:8114"),
+            Service::Permit => ("permit", "PERMIT_URL", "http://127.0.0.1:8115"),
         }
     }
 }
@@ -77,6 +83,9 @@ fn route(method: &Method, path: &str) -> Option<Service> {
         ["docs" | "paper", ..] => Service::Documents,
         ["visits" | "tour" | "builder", ..] => Service::Visits,
         ["trends", ..] => Service::Trends,
+        ["help" | "support", ..] => Service::Support,
+        ["structural", ..] => Service::Structure,
+        ["permits", ..] => Service::Permit,
         ["projects", _, "estimates"] if method == Method::POST => Service::Estimation,
         ["estimates", "compare"] | ["estimates", _, "export.xlsx"] => Service::Estimation,
         ["locations" | "intake" | "norms" | "structure" | "estimate", ..] => Service::Estimation,
@@ -94,6 +103,8 @@ struct Gateway {
     hooks: limiter::Limiter,
     /// Customers open their page with a secret link instead of an account.
     shared: limiter::Limiter,
+    /// Asking for help without an account.
+    asks: limiter::Limiter,
     /// Behind a proxy every visitor has the proxy's address; it passes the real one on.
     behind_proxy: bool,
 }
@@ -114,6 +125,7 @@ async fn main() -> anyhow::Result<()> {
         logins: limiter::Limiter::new(10, Duration::from_secs(60)),
         hooks: limiter::Limiter::new(600, Duration::from_secs(60)),
         shared: limiter::Limiter::new(600, Duration::from_secs(60)),
+        asks: limiter::Limiter::new(8, Duration::from_secs(600)),
         behind_proxy: env_or("BEHIND_PROXY", "false") == "true",
     });
 
@@ -175,8 +187,12 @@ async fn forward(gw: &Gateway, peer: IpAddr, req: Request) -> ApiResult<Response
         if !gw.hooks.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
         }
-    } else if path.starts_with("shared/") || path.starts_with("paper/") || path.starts_with("tour/") || path.starts_with("builder/") {
-        // The works, documents and visits services check the key in the link; a
+    } else if path == "support/requests" {
+        if !gw.asks.allow(peer) {
+            return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "You sent several requests just now. Wait ten minutes, or add to one of them with its link."));
+        }
+    } else if path.starts_with("support/") || path.starts_with("shared/") || path.starts_with("paper/") || path.starts_with("tour/") || path.starts_with("builder/") {
+        // The works, documents, visits and support services check the key in the link; a
         // rented machine that builds property visits shows a key as well.
         if !gw.shared.allow(peer) {
             return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", "Too many requests. Try again in a minute."));
@@ -293,6 +309,11 @@ mod tests {
             (&g, "tour/key/files/1/part0.spz", Visits),
             (&p, "builder/claim", Visits),
             (&g, "trends/pulse", Trends),
+            (&p, "help/requests", Support),
+            (&g, "support/key", Support),
+            (&p, "structural/1/run", Structure),
+            (&g, "permits/1/status", Permit),
+            (&p, "structure/preview", Estimation),
         ] {
             assert_eq!(route(m, path), Some(want), "{m} {path}");
         }

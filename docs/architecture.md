@@ -18,7 +18,10 @@ changing the frontend.
                            ├─ visits      :8111 ── vst_* tables, films and 3D homes ── Claude API
                            │       ↑ asks for work
                            │  visit-builder (no port, wants a graphics card) ── ffmpeg, COLMAP, Brush
-                           └─ trends      :8112 ── two files ── 13 design magazines, Pexels
+                           ├─ trends      :8112 ── two files ── 13 design magazines, Pexels
+                           ├─ support     :8113 ── hlp_* tables, attached files ── WhatsApp, a mail server
+                           ├─ structure   :8114 ── str_* tables ── projects (plans, requirements, audit)
+                           └─ permit      :8115 ── per_* tables, files ── projects (plans, requirements, audit)
 ```
 
 | Service | Does | Calls |
@@ -36,6 +39,9 @@ changing the frontend.
 | `documents-service` | Quotations, orders, agreements, bills and letters: papers with versions, numbers, approval, signatures and the link for the other side, letterhead, own templates and clauses, writing and checking with AI | Claude API (only for the assistant) |
 | `visits-service` | Property visits: the company's films, the finished 3D homes, rooms and labels, the links for customers, questions, visits together | marketing (a lead), Claude API (only to name the rooms) |
 | `trends-service` | Reads the public news feeds of design magazines every 6 hours, measures which colours, materials, rooms and countries they write about, collects links to photos of real homes and sorts them by what they show | the magazines, Pexels (only with `PEXELS_API_KEY`) |
+| `support-service` | Help center: requests from people with and without an account, the conversation, the team's inbox, alerts to the owner by WhatsApp and email | WhatsApp (Meta) and a mail server, once an admin connected them; projects (audit) |
+| `permit-service` | Building permit: plot and site plan, checks against the rules of the place, kept drawing sets, papers, and what the office answered. Measuring and rules are the crate `permit`; the drawings are made in the browser (`frontend/src/lib/permit`) | projects |
+| `structure-service` | Structural design: columns, beams, slabs, stairs and footings from the plans to the Indian codes, live changes by hand, revisions and the engineer's approval. The calculation is the crate `structural`; sheets, report and CAD files are drawn in the browser from its answer | projects |
 | `visit-builder` | Turns a film into a 3D home, one after the other. Listens to nobody: it asks visits for work | visits |
 
 ## Rules
@@ -250,3 +256,25 @@ of life every few seconds; after three silent minutes it goes back into the queu
 `BUILDER_KEY`, `VISITS_URL=https://<web address>`, `COLMAP`, `BRUSH`, `FFMPEG`,
 `FFPROBE`, `BUILDER_DIR`. It never gets the database, `INTERNAL_KEY` or `JWT_SECRET`,
 and opens no port. More than one builder can work at the same time.
+
+## Help center
+
+- **Who sees what.** A person sees only their own requests. Every admin is in
+  the team: sees all, answers, writes internal notes (never sent to the person
+  or in an alert). Without an account a request is opened by the secret key in
+  its link, `/support/{key}`; the open form takes 8 requests per 10 minutes
+  from one address.
+- **Alerts** are written into `hlp_alerts` in the same transaction as the
+  message and sent afterwards by a loop in the service, so a slow mail server
+  never holds up the person. A failed one is tried again after 1, 5, 30, 120
+  and 480 minutes when that can help. While a channel is not connected they are
+  kept as `held` and shown under Help center > Alerts; "Send now" sends one.
+- **WhatsApp** lets a business write first only with an approved text. On
+  connecting, the service hands in `help_request_alert` by itself; alerts wait
+  until Meta approves it. **Email** goes by SMTP, always encrypted.
+- Token and password are encrypted with `INTERNAL_KEY`, never sent to the
+  browser. After a change of that key both must be connected again.
+- The app notes the page, browser and the last failed requests in the tab and
+  sends them only along with a request (`frontend/src/lib/help/trail.ts`).
+- Guides are plain text in `frontend/src/lib/help/guides.ts`. They quote the
+  labels on the screens: change both together.

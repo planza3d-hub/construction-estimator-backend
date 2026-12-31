@@ -1,4 +1,4 @@
-// The whole hosted project in one file: database, 13 services and the web app.
+// The whole hosted project in one file: database, 15 services and the web app.
 // Preview with `railway config plan`, create or update with `railway config apply`.
 // Step by step: docs/deploy-railway.md
 //
@@ -16,6 +16,8 @@ export default defineRailway(() => {
   const db = postgres("Postgres", { region: REGION, volume: { region: REGION, backupSchedules: DAILY } });
   const files = volume("uploaded-files", { region: REGION, sizeMB: 5000 });
 
+  const helped = volume("help-files", { region: REGION, sizeMB: 5000 });
+  const permits = volume("permit-files", { region: REGION, sizeMB: 5000 });
   const films = volume("visit-files", { region: REGION, sizeMB: 50000 });
 
   const DATABASE_URL = db.env.DATABASE_URL;
@@ -33,6 +35,9 @@ export default defineRailway(() => {
     DOCUMENTS_URL: address("documents", 8110),
     VISITS_URL: address("visits", 8111),
     TRENDS_URL: address("trends", 8112),
+    SUPPORT_URL: address("support", 8113),
+    STRUCTURE_URL: address("structure", 8114),
+    PERMIT_URL: address("permit", 8115),
   };
   const common = {
     replicas: { [REGION]: 1 },
@@ -165,6 +170,27 @@ export default defineRailway(() => {
     healthcheck: "/health",
     env: inner("trends-service", 8112, "TRENDS_PORT"),
   });
+  // WhatsApp and the mail server are connected in the app, not here.
+  const support = service("support", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    volumeMounts: { "/app/data": { ...helped, backupSchedules: DAILY } },
+    env: { ...inner("support-service", 8113, "SUPPORT_PORT"), DATABASE_URL, STORAGE_DIR: "/app/data/files", RAILWAY_RUN_UID: "0" },
+  });
+  const structure = service("structure", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    env: { ...inner("structure-service", 8114, "STRUCTURE_PORT"), DATABASE_URL },
+  });
+  const permit = service("permit", {
+    ...code(),
+    ...common,
+    healthcheck: "/health",
+    volumeMounts: { "/app/data": { ...permits, backupSchedules: DAILY } },
+    env: { ...inner("permit-service", 8115, "PERMIT_PORT"), DATABASE_URL, STORAGE_DIR: "/app/data/files", RAILWAY_RUN_UID: "0" },
+  });
   const works = service("works", {
     ...code(),
     ...common,
@@ -188,6 +214,6 @@ export default defineRailway(() => {
   return project("construction-estimator", {
     // Typed in on Railway's page, never in this file.
     variables: { ignore: ["design/ANTHROPIC_API_KEY", "planner/ANTHROPIC_API_KEY", "marketing/ANTHROPIC_API_KEY", "documents/ANTHROPIC_API_KEY", "visits/ANTHROPIC_API_KEY", "trends/PEXELS_API_KEY"] },
-    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner, documents, visits, trends]), group("Data", [db, files, films])],
+    resources: [web, group("Backend", [gateway, identity, projects, cad, pricing, estimation, design, marketing, works, planner, documents, visits, trends, support, structure, permit]), group("Data", [db, files, films, helped, permits])],
   });
 });

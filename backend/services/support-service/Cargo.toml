@@ -1,0 +1,24 @@
+[package]
+name = "support-service"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+service-kit.workspace = true
+database.workspace = true
+storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+axum.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+# Encrypts the keys of the connected accounts.
+aws-lc-rs = "1"
+# HTTPS to WhatsApp; calls between our services stay on 0.12.
+web = { package = "reqwest", version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots", "hostname"] }

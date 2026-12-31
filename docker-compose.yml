@@ -22,6 +22,9 @@ x-service: &service
     DOCUMENTS_URL: http://documents:8110
     VISITS_URL: http://visits:8111
     TRENDS_URL: http://trends:8112
+    SUPPORT_URL: http://support:8113
+    STRUCTURE_URL: http://structure:8114
+    PERMIT_URL: http://permit:8115
 
 services:
   postgres:
@@ -101,9 +104,25 @@ services:
       <<: *env
       PEXELS_API_KEY: ${PEXELS_API_KEY:-}
     volumes: ["trends:/app/data"]
+  support:
+    <<: *service
+    build: { context: backend, args: { SERVICE: support-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+    volumes: ["support:/app/data"]
+  structure:
+    <<: *service
+    build: { context: backend, args: { SERVICE: structure-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+  permit:
+    <<: *service
+    build: { context: backend, args: { SERVICE: permit-service } }
+    depends_on: { postgres: { condition: service_healthy } }
+    volumes: ["permit:/app/data"]
 
 volumes:
   trends:
+  support:
+  permit:
   db:
   files:
   films:

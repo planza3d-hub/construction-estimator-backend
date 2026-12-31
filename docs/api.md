@@ -368,6 +368,27 @@ A builder on a rented machine, with the header `x-builder-key`: `POST /builder/c
 | GET | `/trends/looks/{id}/picture` | The photo itself, passed on so a design can be read from it; not stored |
 | POST | `/trends/refresh` | Read the magazines now; refused when the last round was under 15 minutes ago |
 
+## Help center (support service)
+
+Kinds `bug question idea account`, impact `blocked some small`, states `new working waiting solved`. Creating and answering is `multipart/form-data`: `data` (JSON) and up to 5 `file` parts of 25 MB each.
+
+| Method | Path | Does |
+|---|---|---|
+| GET POST | `/help/requests` | Own requests; a new one: `{ kind, title, text, impact, area, phone, context }` |
+| GET | `/help/requests/{id}` | The conversation. `?team=true` (admin) also has internal notes |
+| POST | `/help/requests/{id}/messages` | `{ text }`; with `?team=true` also `note` and `solved` |
+| POST | `/help/requests/{id}/solved`, `/stars` | Close it; `{ stars, note }` once it is solved |
+| GET | `/help/files/{id}`, `/help/badge` | An attached file; what is unread: `{ mine, desk }` |
+| GET | `/help/desk?state=open&kind=&q=` (admin) | Inbox and figures |
+| GET | `/help/desk/people` (admin) | Who can take care of a request |
+| PATCH DELETE | `/help/desk/{id}` (admin) | `{ state?, impact?, assignee? }`; delete with files |
+| GET PUT | `/help/settings` (admin) | Who is told and when, state of the channels, last alerts |
+| PUT DELETE | `/help/settings/whatsapp` (admin) | `{ token, number_id, account_id }`, tried out before it is kept |
+| PUT DELETE | `/help/settings/email` (admin) | `{ host, port, user, password, from, from_name }`, tried out before it is kept |
+| POST | `/help/settings/{channel}/test`, `/help/alerts/{id}/send` (admin) | A test to everyone on the list; send one alert again |
+| POST | `/support/requests` | Open to all: as above with `name`, `email`. Answers with the `key` |
+| GET POST | `/support/{key}`, `/messages`, `/solved`, `/stars`, `/files/{id}` | The same for whoever has the link |
+
 ## Warnings added in December 2026
 
 `Issue.code` values the screens and the BOQ can show. None of them blocks a calculation.
@@ -384,3 +405,39 @@ A builder on a rented machine, with the header `x-builder-key`: `POST /builder/c
 | `structure.footings_too_big` | Separate footings do not suit the load and soil: use a raft or piles |
 
 A saved BOQ is out of date when `project.updated_at` is later than the estimate's `created_at`. Saving unchanged plans or answers does not move `updated_at`.
+
+## Structural design (structure service)
+
+`{id}` is a project. Settings hold only what the engineer set; an empty value is worked out from the project and the codes. Reading needs a sign-in, everything else a role that may edit projects.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/structural/{id}` | `{ settings, design, changed, revisions, may_change }`. `changed` names what is different since the latest design |
+| PUT | `/structural/{id}/settings` | Save settings, for example `confirmed` values, without designing |
+| POST | `/structural/{id}/try` | Body: settings. Answers with the whole design and keeps nothing (0.05 to 0.5 s; the page calls it while a column is dragged) |
+| POST | `/structural/{id}/run` | `{ settings?, note? }`. Designs and keeps a new revision when something changed |
+| GET | `/structural/{id}/revisions/{n}` | An earlier design with its settings |
+| PUT DELETE | `/structural/{id}/revisions/{n}/approval` | `{ engineer, registration, remarks }`; refused while a member fails, a value is not confirmed or the project changed. DELETE takes it back |
+
+By hand: `columns: [{ x, y, bx?, by? }]` in metres (all columns, or empty for automatic), `sizes: [{ floor, x, y, along_x, width, depth }]` in mm for a beam line, `along_x: null` for a slab. A size is found again by its place, is never made larger by the app, and is named in `remarks` when it fails.
+
+How the results are checked: `cargo test -p structural` compares the frame with a house solved by PyNiteFEA (`crates/structural/tests/reference/frame.json`), with the IITK-GSDMA example EQ26 and with SP 16, and checks on every design that all loads arrive at the soil.
+
+## Building permit (permit service)
+
+`{id}` is a project. Reading needs a sign-in, changes a role that may edit projects. Every change answers with the whole page.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/permits/{id}` | `{ setup, facts, problem, sets, changed, events, papers, files, state, may_build, differs, may_change }`. `facts` is everything measured on the plans of today, with the checks |
+| GET | `/permits/{id}/status` | `{ state, may_build, differs }` for other pages |
+| PUT | `/permits/{id}/setup` | What the plans do not say: plot, roads, people, numbers, limits of the office |
+| POST | `/permits/{id}/try` | Body: a setup. Answers with `facts` and keeps nothing (used while the house is dragged) |
+| POST | `/permits/{id}/sets` | `{ note }`. Freezes the drawings as set P1, P2 … |
+| GET | `/permits/{id}/sets/{n}` | `{ facts, setup, line }` of a kept set: its drawings come out the same for ever |
+| POST | `/permits/{id}/events` | Form with `data` and `file`: `submitted`, `query`, `replied`, `approved`, `rejected`, `started`, `plinth`, `completed`, `occupancy` |
+| DELETE | `/permits/{id}/events/{event}` | Only the latest entry |
+| PUT | `/permits/{id}/papers/{key}` | Form with `data` `{ state, note }` and `file` |
+| GET DELETE | `/permits/{id}/files/{file}` | Up to 25 MB: PDF, picture, DWG, DXF |
+
+`differs` names what changed in the building since the approved set. The rules of each place, with source and date, are in `crates/permit/data/local.json`; everything else is compared with the Model Building Bye-Laws 2016.
