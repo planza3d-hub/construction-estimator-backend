@@ -3,12 +3,13 @@
 //! request at a time for each site, and only where robots.txt allows it.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use futures::{StreamExt, stream::FuturesUnordered};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{RwLock, Semaphore, mpsc};
-use tokio::task::JoinSet;
 
 use crate::eye::{Eye, Vision};
 use crate::looks::{self, Look, Page, Seen};
@@ -20,6 +21,18 @@ const MOST: usize = 9000;
 /// Pictures looked at from one server in one round.
 const TURN: usize = 700;
 pub const MAX_PICTURE: usize = 8 * 1024 * 1024;
+
+// The compressed byte limit alone doesn't bound the size of a decoded feed
+// image. This only affects background classification, never project uploads.
+fn decode_picture(bytes: &[u8]) -> Option<image::DynamicImage> {
+    let mut reader = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(8192);
+    limits.max_image_height = Some(8192);
+    limits.max_alloc = Some(64 * 1024 * 1024);
+    reader.limits(limits);
+    reader.decode().ok()
+}
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Wall {
@@ -160,13 +173,19 @@ async fn gather(http: &reqwest::Client, robots: &Robots, first: bool, known: &Ha
             sites.entry(host(&url)).or_default().push((name, url, about, if first { *pages } else { 1 }));
         }
     }
-    let mut work = JoinSet::new();
-    for list in sites.into_values() {
-        work.spawn(shelves(http.clone(), robots.clone(), list));
-    }
-    let all = work.join_all().await;
+    let mut sites = sites.into_values();
+    let mut requests = FuturesUnordered::new();
     let mut once = HashSet::new();
-    all.into_iter().flatten().filter(|s| !known.contains(&s.id) && once.insert(s.id.clone())).collect()
+    let mut all = Vec::new();
+    loop {
+        while requests.len() < 4 {
+            let Some(list) = sites.next() else { break };
+            requests.push(shelves(http.clone(), robots.clone(), list));
+        }
+        let Some(items) = requests.next().await else { break };
+        all.extend(items.into_iter().filter(|s| !known.contains(&s.id) && once.insert(s.id.clone())));
+    }
+    all
 }
 
 /// Every room gets its turn, so no section waits for another.
@@ -220,9 +239,12 @@ pub async fn round(http: &reqwest::Client, pexels: Option<&(String, String)>, vi
     }
     let more = servers.values().any(|l| l.len() > TURN);
     let (send, mut done) = mpsc::channel(32);
-    // looking is hard work: never more than half the processor
+    // Bound queued downloads as well as decoders. Otherwise every host can
+    // retain an 8 MiB picture while waiting for the same CPU slot.
+    let downloads = Arc::new(Semaphore::new(4));
     let desks = Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).clamp(1, 4))));
     for list in servers.into_values() {
+        let downloads = downloads.clone();
         let (http, robots, send, desks, vision) = (http.clone(), robots.clone(), send.clone(), desks.clone(), vision.clone());
         tokio::spawn(async move {
             for s in list.into_iter().take(TURN) {
@@ -231,6 +253,7 @@ pub async fn round(http: &reqwest::Client, pexels: Option<&(String, String)>, vi
                     None => (id, None),
                     Some(pause) => {
                         tokio::time::sleep(pause).await;
+                        let Ok(_download) = downloads.acquire().await else { return };
                         match photo(&http, &s.small).await {
                             Ok(None) => (id, None),
                             Ok(Some(b)) => {
@@ -238,7 +261,7 @@ pub async fn round(http: &reqwest::Client, pexels: Option<&(String, String)>, vi
                                 let vision = vision.clone();
                                 let seen = tokio::task::spawn_blocking(move || {
                                     let _desk = desk;
-                                    let img = image::load_from_memory(&b).ok()?;
+                                    let img = decode_picture(&b)?;
                                     looks::look(&s, &img, || vision.as_ref()?.see(&img))
                                 });
                                 (id, seen.await.ok().flatten())
@@ -285,4 +308,20 @@ pub async fn round(http: &reqwest::Client, pexels: Option<&(String, String)>, vi
     tracing::info!(looks = w.looks.len(), "the wall is up to date");
     drop(w);
     keep(wall, file).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_picture;
+    use image::{GrayImage, ImageFormat};
+    use std::io::Cursor;
+
+    #[test]
+    fn background_decoder_accepts_thumbnails_but_rejects_oversized_dimensions() {
+        for (width, allowed) in [(64, true), (8193, false)] {
+            let mut encoded = Cursor::new(Vec::new());
+            GrayImage::new(width, 4).write_to(&mut encoded, ImageFormat::Png).unwrap();
+            assert_eq!(decode_picture(encoded.get_ref()).is_some(), allowed);
+        }
+    }
 }

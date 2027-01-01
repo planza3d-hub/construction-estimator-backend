@@ -17,8 +17,10 @@ service-specific database URL overrides take precedence, so check those too.
 
 SQLx applies the existing migrations with session-level locks. The shared
 database crate verifies the pooler hostname and certificate with Supabase's
-public CA and sets the search path on every connection. It limits each
-worker to two connections. Update the CA before expiry or provider rotation.
+public CA and sets the search path on every connection. The marketing service
+uses up to four connections because two workers retain advisory locks while
+running queries. The other nine pools use up to two connections each, for a
+total of 22 per deployment. Update the CA before expiry or provider rotation.
 The transaction pooler on 6543 cannot preserve the session used by migrations.
 
 Check authenticated project reads and dashboard statistics after a deployment.
@@ -57,8 +59,10 @@ requests to `http://gateway.railway.internal:8080` via `API_INTERNAL_URL`.
   variables on identity. Generate `BUILDER_KEY` on projects.
 - Mount one persistent volume at `/app/data` on projects. Its 14 processes
   share `/app/data/files`. Keep one replica. The launcher drops privileges
-  after preparing the directory. A worker exit restarts the whole group
-  through Railway's on-failure policy. Monitor storage before large uploads.
+  after preparing the directory. It restarts each auxiliary worker independently
+  with a delay of 2 to 30 seconds. If the primary projects service exits,
+  the group shuts down for Railway's on-failure restart. Monitor storage
+  before large uploads.
 - After an update, verify the deployed commit on each affected service and
   check the **body** of `/api/v1/health`. HTTP 200 alone can mean degraded.
   All 15 checks must be true. Check login and dashboard access as well.
