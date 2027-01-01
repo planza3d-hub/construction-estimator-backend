@@ -1,7 +1,47 @@
 # Hosting on Railway
 
-Everything is described in [`.railway/railway.ts`](../.railway/railway.ts): one
-PostgreSQL database, the 14 backend services, the web app and three disks for uploads.
+## Compact deployment (five Railway services)
+
+Use this layout for the small workspace. Keep the existing database, upload
+volume, and generated secrets across deployments. **Do not apply the full
+infrastructure definition to a compact deployment.** It changes the service
+and volume layout.
+
+| Service | Source and health check |
+|---|---|
+| `Postgres` | Railway PostgreSQL with a persistent database volume |
+| `web` | Frontend repository, `Dockerfile`, port 3000, `/login` |
+| `gateway` | Backend repository, root `/backend`, `Dockerfile`, port 8080, `/api/v1/health` |
+| `identity` | Same root and Dockerfile as gateway, port 8101, `/health` |
+| `projects` | Backend repository, root `/backend`, [Dockerfile.compact](../backend/Dockerfile.compact), port 8102, `/health` |
+
+Only `web` needs a public domain. Use the HTTPS origin of that domain for
+`NEXT_PUBLIC_SITE_URL`, `PUBLIC_WEB_URL` and `CORS_ORIGINS`. Set
+`PUBLIC_API_URL` to that origin followed by `/api/v1`. The web server forwards
+requests to `http://gateway.railway.internal:8080` via `API_INTERNAL_URL`.
+
+- Set both `SERVICE` and `PACKAGE` to `gateway` or `identity-service` on their
+  respective containers. Use `GATEWAY_BIND_ADDR=[::]`, `BEHIND_PROXY=true`
+  on the gateway and `BIND_ADDR=[::]` on identity and projects.
+- The gateway routes `IDENTITY_URL` to `http://identity.railway.internal:8101`.
+  Point the other 14 service URLs to `http://projects.railway.internal`
+  with their individual ports from the table below (8102–8115). Identity
+  needs `PROJECTS_URL` and projects needs `IDENTITY_URL`.
+- Reference the gateway's `JWT_SECRET` and `INTERNAL_KEY` and the database's
+  `DATABASE_URL` from both identity and projects. Keep the initial login
+  variables on identity. Generate `BUILDER_KEY` on projects.
+- Mount one persistent volume at `/app/data` on projects. Its 14 processes
+  share `/app/data/files`. Keep one replica. The launcher drops privileges
+  after preparing the directory. A worker exit restarts the whole group
+  through Railway's on-failure policy. Monitor storage before large uploads.
+- After an update, verify the deployed commit on each affected service and
+  check the **body** of `/api/v1/health`. HTTP 200 alone can mean degraded.
+  All 15 checks must be true. Check login and dashboard access as well.
+
+## Full deployment (18 Railway services)
+
+[`.railway/railway.ts`](../.railway/railway.ts) describes PostgreSQL, the gateway,
+15 separate backend services, the web app and four upload volumes.
 
 ```
 visitor ── https ── web :3000 ── private network ── gateway :8080 ─┬─ identity, projects, pricing, marketing, works, documents, visits ── Postgres
@@ -38,8 +78,7 @@ port and the addresses of the others. Railway makes the secrets itself.
 
 ## First time
 
-1. **Plan:** Hobby or higher. The trial allows 5 services in a project and the
-   Free plan 3; this needs 16.
+1. Check that the workspace permits 18 services and five volumes in one project.
 2. **GitHub access:** in Railway, connect the GitHub account and allow its app to
    read both repositories.
 3. **Tools** (Node 22 or newer), in the backend repository:
@@ -80,9 +119,11 @@ when no film waits.
 
 ## Updates
 
-Pushing to `main` updates Railway: the backend repository rebuilds the backend
-services, the frontend repository rebuilds `web`. For changes to `railway.ts`,
-run `plan` and `apply` again. To undo a bad update, open the service on Railway >
+Use `main` for the frontend and backend repositories. Check the branch and
+autodeploy status under each service's Settings. If automatic deployments
+are disabled, use **Deploy Latest Commit** for each affected service.
+For full deployments only, review `railway config plan` before applying
+infrastructure changes. To undo a bad update, open the service on Railway >
 Deployments > the previous one > Rollback.
 
 ## Production domain
