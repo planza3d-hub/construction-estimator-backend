@@ -2,6 +2,31 @@
 
 ## Compact deployment (five Railway services)
 
+Production uses Supabase for the application tables. The original Railway
+PostgreSQL instance is retained as a point-in-time fallback. It does not
+receive new writes after cutover. The storage volume remains on Railway.
+
+### Supabase connection
+
+Use the **session** pooler on port 5432 for both services that connect
+to Postgres (`identity` and `projects`). Set `DATABASE_URL` in Railway
+with a dedicated login that owns the private `planza` schema. Point both
+services at the same URL. Do not put it in the web service or source code.
+Keep `planza` out of the Supabase Data API's exposed schemas. Existing
+service-specific database URL overrides take precedence, so check those too.
+
+SQLx applies the existing migrations with session-level locks. The shared
+database crate verifies the pooler hostname and certificate with Supabase's
+public CA and sets the search path on every connection. It limits each
+worker to two connections. Update the CA before expiry or provider rotation.
+The transaction pooler on 6543 cannot preserve the session used by migrations.
+
+Check authenticated project reads and dashboard statistics after a deployment.
+Before reverting to a saved database, reconcile any writes made since the
+copy. Keep the same JWT and internal encryption keys.
+
+### Railway service layout
+
 Use this layout for the small workspace. Keep the existing database, upload
 volume, and generated secrets across deployments. **Do not apply the full
 infrastructure definition to a compact deployment.** It changes the service
@@ -9,7 +34,7 @@ and volume layout.
 
 | Service | Source and health check |
 |---|---|
-| `Postgres` | Railway PostgreSQL with a persistent database volume |
+| `Postgres` | Original Railway PostgreSQL with a persistent volume, retained during migration |
 | `web` | Frontend repository, `Dockerfile`, port 3000, `/login` |
 | `gateway` | Backend repository, root `/backend`, `Dockerfile`, port 8080, `/api/v1/health` |
 | `identity` | Same root and Dockerfile as gateway, port 8101, `/health` |
@@ -27,8 +52,8 @@ requests to `http://gateway.railway.internal:8080` via `API_INTERNAL_URL`.
   Point the other 14 service URLs to `http://projects.railway.internal`
   with their individual ports from the table below (8102–8115). Identity
   needs `PROJECTS_URL` and projects needs `IDENTITY_URL`.
-- Reference the gateway's `JWT_SECRET` and `INTERNAL_KEY` and the database's
-  `DATABASE_URL` from both identity and projects. Keep the initial login
+- Reference the gateway's `JWT_SECRET` and `INTERNAL_KEY` from both identity
+  and projects. Configure `DATABASE_URL` as above. Keep the initial login
   variables on identity. Generate `BUILDER_KEY` on projects.
 - Mount one persistent volume at `/app/data` on projects. Its 14 processes
   share `/app/data/files`. Keep one replica. The launcher drops privileges
