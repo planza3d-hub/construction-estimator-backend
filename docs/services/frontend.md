@@ -1,6 +1,6 @@
 # Frontend (web app)
 
-Next.js 16 (App Router, TypeScript strict) single-page-style client for the estimator API described in [`docs/api.md`](../api.md). Every screen is a client component that talks to the Rust backend directly from the browser; there is no Next.js API layer or server-side data fetching.
+Next.js 16 (App Router, TypeScript strict). Browser requests to `/api/v1` are forwarded to the Rust gateway by Next.js.
 
 ## Run it
 
@@ -8,7 +8,7 @@ Next.js 16 (App Router, TypeScript strict) single-page-style client for the esti
 cd frontend
 cp .env.example .env.local   # optional – defaults work for local dev
 npm install
-npm run dev                  # http://localhost:3000
+npm run dev                  # http://localhost:3030
 ```
 
 Other scripts:
@@ -16,11 +16,11 @@ Other scripts:
 | Command | What it does |
 |---|---|
 | `npm run build` | Production build (also type-checks) |
-| `npm start` | Serve the production build (port 3000) |
+| `npm start` | Serve the production build (port 3030) |
 | `npm run lint` | ESLint (flat config, `eslint-config-next` incl. react-hooks v7 rules) |
 | `npx tsc --noEmit` | Type-check only |
 
-Start the backend first: `./scripts/dev.ps1` from the project root runs the gateway and all services. The web app only talks to the gateway ([`docs/architecture.md`](../architecture.md)), which must allow CORS from the frontend origin (e.g. `http://localhost:3000`) for `Authorization` and `Content-Type` headers, and expose `Content-Disposition` if it wants to suggest export filenames (the frontend names files itself, so this is optional).
+Start the backend first: `./scripts/dev.ps1` from the project root runs the gateway and all services. Open [the website](http://localhost:3030/), [sign in](http://localhost:3030/login) and access [the dashboard](http://localhost:3030/dashboard) on one origin.
 
 Dev login (from the API seed): `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `backend/.env`.
 
@@ -28,10 +28,11 @@ Dev login (from the API seed): `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `backend/.e
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8080/api/v1` | Base URL of the API, no trailing slash |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3030` locally | Canonical URL and social images. Set to `https://planza3d.com` in production. |
+| `API_INTERNAL_URL` | `http://127.0.0.1:8080` | Private gateway origin without the API path. Match the backend port. |
 | `NEXT_PUBLIC_APP_NAME` | `Planza3D` | Product name on the public page, in the sidebar, login screen and page titles |
 
-Both are inlined at build time (`NEXT_PUBLIC_*`), so rebuild after changing them.
+These settings are read at build time. Rebuild after changing them.
 
 ## Stack
 
@@ -46,7 +47,9 @@ src/
     providers.tsx            theme, react-query, auth, tooltip, toaster
     login/page.tsx           split-screen sign in
     (app)/layout.tsx         auth-guarded shell (Suspense → AppShell)
-    (app)/page.tsx           dashboard
+    page.tsx                 public landing page
+    showcase/page.tsx        interactive tour
+    (app)/dashboard/page.tsx dashboard
     (app)/projects/page.tsx  list (table/cards), filters, create dialog (?new=1)
     (app)/projects/[id]/
       layout.tsx             project header + tabs (hidden for the plan editor route)
@@ -175,7 +178,7 @@ An open floor also looks for changes made elsewhere (on returning to the tab and
 
 ## Public page
 
-- The site opens on the public page, `/` (`app/page.tsx`, `components/welcome`); it needs no sign-in. The signed-in home is `/dashboard`, and `/welcome` forwards to `/`. The product name comes from `NEXT_PUBLIC_APP_NAME`. Its pictures are illustrative architecture photography, listed with their authors in `components/welcome/photos.ts`.
+- The public landing page at `/` uses `components/landing`. The interactive tour at `/showcase` uses `components/welcome`. Both are available without signing in. The signed-in home is `/dashboard`, and `/welcome` forwards to `/`. The product name comes from `NEXT_PUBLIC_APP_NAME`. Its pictures are illustrative architecture photography, listed with their authors in `components/welcome/photos.ts`.
 - The pictures are WebP files in `public/welcome/4k`, 960 to 3840 px wide, from Unsplash (free licence). Browsers keep them for 30 days, so a changed picture needs a new folder or name.
 - The floor plan section is `plan.tsx`: walls are drawn from measurements, `plan-line.svg` is the furniture, `plan-*.webp` the furnished plan, and `plan/` (phones: `plan-s/`) the 72 pictures of the home standing up. All come from one Blender scene of an example home; a new plan needs all of them remade together.
 - The BOQ on the page is `sample-boq.json`, from one calculation with sample rates; replace it and `TOTAL` in `boq.tsx` together.

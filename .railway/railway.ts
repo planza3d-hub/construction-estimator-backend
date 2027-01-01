@@ -6,6 +6,8 @@
 // before confirming.
 import { defineRailway, github, group, postgres, project, service, volume } from "railway/iac";
 
+const DOMAIN = "planza3d.com";
+const WEB_ORIGIN = `https://${DOMAIN}`;
 const BACKEND = "planza3d-hub/construction-estimator-backend";
 const FRONTEND = "planza3d-hub/construction-estimator-frontend";
 const ADMIN_EMAIL = "admin@example.com"; // first sign-in; change before the first apply
@@ -61,6 +63,7 @@ export default defineRailway(() => {
       PORT: "8080",
       GATEWAY_BIND_ADDR: "[::]",
       BEHIND_PROXY: "true",
+      CORS_ORIGINS: WEB_ORIGIN,
       JWT_SECRET: { generator: "${{secret(64)}}" },
       INTERNAL_KEY: { generator: "${{secret(64)}}" },
       ...URLS,
@@ -139,8 +142,8 @@ export default defineRailway(() => {
       ...inner("marketing-service", 8107, "MARKETING_PORT"),
       DATABASE_URL,
       // Facebook, WhatsApp, Google and Sarvam send their news to this address.
-      PUBLIC_API_URL: "https://${{web.RAILWAY_PUBLIC_DOMAIN}}/api/v1",
-      CORS_ORIGINS: "https://${{web.RAILWAY_PUBLIC_DOMAIN}}",
+      PUBLIC_API_URL: `${WEB_ORIGIN}/api/v1`,
+      CORS_ORIGINS: WEB_ORIGIN,
     },
   });
   const documents = service("documents", {
@@ -176,7 +179,7 @@ export default defineRailway(() => {
     ...common,
     healthcheck: "/health",
     volumeMounts: { "/app/data": { ...helped, backupSchedules: DAILY } },
-    env: { ...inner("support-service", 8113, "SUPPORT_PORT"), DATABASE_URL, STORAGE_DIR: "/app/data/files", RAILWAY_RUN_UID: "0" },
+    env: { ...inner("support-service", 8113, "SUPPORT_PORT"), PUBLIC_WEB_URL: WEB_ORIGIN, DATABASE_URL, STORAGE_DIR: "/app/data/files", RAILWAY_RUN_UID: "0" },
   });
   const structure = service("structure", {
     ...code(),
@@ -203,9 +206,10 @@ export default defineRailway(() => {
     source: github(FRONTEND, { branch: "main" }),
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     healthcheck: "/login",
+    domains: [{ domain: DOMAIN, port: 3000 }],
     env: {
       PORT: "3000",
-      NEXT_PUBLIC_API_URL: "/api/v1",
+      NEXT_PUBLIC_SITE_URL: WEB_ORIGIN,
       NEXT_PUBLIC_APP_NAME: "Planza3D",
       API_INTERNAL_URL: address("gateway", 8080),
     },

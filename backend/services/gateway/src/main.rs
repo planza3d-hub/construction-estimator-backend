@@ -129,7 +129,7 @@ async fn main() -> anyhow::Result<()> {
         behind_proxy: env_or("BEHIND_PROXY", "false") == "true",
     });
 
-    let origins: Vec<HeaderValue> = env_or("CORS_ORIGINS", "http://localhost:3000").split(',').filter_map(|o| o.trim().parse().ok()).collect();
+    let origins: Vec<HeaderValue> = env_or("CORS_ORIGINS", "http://localhost:3030").split(',').filter_map(|o| o.trim().parse().ok()).collect();
     let cors = CorsLayer::new()
         .allow_origin(origins)
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE, Method::OPTIONS])

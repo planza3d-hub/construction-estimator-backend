@@ -9,7 +9,8 @@ x-service: &service
     INTERNAL_KEY: ${INTERNAL_KEY:?}
     ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
     ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
-    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3030}
+    PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3030}
     IDENTITY_URL: http://identity:8101
     PROJECTS_URL: http://projects:8102
     CAD_URL: http://cad:8103

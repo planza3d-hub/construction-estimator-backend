@@ -38,7 +38,7 @@ pub struct Data {
 
 impl Default for Data {
     fn default() -> Self {
-        Self { phones: vec![], emails: vec![], replies: true, only_blocked: false, tell_person: true, address: "http://localhost:3000".into() }
+        Self { phones: vec![], emails: vec![], replies: true, only_blocked: false, tell_person: true, address: service_kit::env_or("PUBLIC_WEB_URL", "http://localhost:3030").trim_end_matches('/').to_string() }
     }
 }
 

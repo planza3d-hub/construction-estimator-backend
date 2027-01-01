@@ -92,7 +92,7 @@ async fn main() -> anyhow::Result<()> {
         google: Default::default(),
         api: public.clone().unwrap_or_else(|| format!("http://localhost:{}/api/v1", env_or("GATEWAY_PORT", "8080"))),
         public,
-        web_app: env_or("CORS_ORIGINS", "http://localhost:3000").split(',').next().unwrap_or_default().trim().trim_end_matches('/').to_string(),
+        web_app: env_or("CORS_ORIGINS", "http://localhost:3030").split(',').next().unwrap_or_default().trim().trim_end_matches('/').to_string(),
         pause: env_or("MARKETING_PAUSE_SECS", "15").parse()?,
         db,
         keys,
